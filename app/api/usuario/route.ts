@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -48,11 +49,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ erro: "Já existe um cadastro com este E-mail, Matrícula ou CPF." }, { status: 409 });
     }
 
-    
     const salt = await bcrypt.genSalt(10);
     const senhaCriptografada = await bcrypt.hash(dadosValidados.senha, salt);
 
-    
     const novaUsuaria = await prisma.usuario.create({
       data: {
         nome: dadosValidados.nome,
@@ -74,5 +73,43 @@ export async function POST(request: Request) {
       return NextResponse.json({ erro: error.issues[0].message }, { status: 400 });
     }
     return NextResponse.json({ erro: "Erro interno no servidor." }, { status: 500 });
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const emailQuery = searchParams.get("email");
+
+    const cookieStore = await cookies();
+    const emailCookie = cookieStore.get("user_email")?.value;
+    const emailBusca = emailCookie || emailQuery;
+
+    if (!emailBusca) {
+      return NextResponse.json(
+        { erro: "Usuária não identificada." },
+        { status: 401 }
+      );
+    }
+
+    const usuaria = await prisma.usuario.findFirst({
+      where: { email: emailBusca.toLowerCase().trim() },
+    });
+
+    if (!usuaria) {
+      return NextResponse.json(
+        { erro: "Usuária não encontrada." },
+        { status: 404 }
+      );
+    }
+
+    const { senha: _, ...usuariaSemSenha } = usuaria;
+    return NextResponse.json(usuariaSemSenha, { status: 200 });
+  } catch (error) {
+    console.error("Erro ao buscar usuária:", error);
+    return NextResponse.json(
+      { erro: "Erro interno no servidor." },
+      { status: 500 }
+    );
   }
 }
