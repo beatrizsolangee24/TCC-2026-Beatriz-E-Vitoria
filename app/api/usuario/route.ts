@@ -4,6 +4,8 @@ import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 
+export const dynamic = "force-dynamic";
+
 const prisma = new PrismaClient();
 
 const usuarioSchema = z.object({
@@ -142,6 +144,49 @@ export async function GET(request: Request) {
     console.error("Erro ao buscar usuária:", error);
     return NextResponse.json(
       { erro: "Erro interno no servidor." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, email, bio } = body;
+
+    const cookieStore = await cookies();
+    const emailCookie = cookieStore.get("user_email")?.value;
+    const emailBusca = (email || emailCookie || "").toLowerCase().trim();
+
+    if (!id && !emailBusca) {
+      return NextResponse.json(
+        { erro: "Usuária não identificada." },
+        { status: 401 }
+      );
+    }
+
+    const usuariaExistente = await prisma.usuario.findFirst({
+      where: id ? { id } : { email: emailBusca },
+    });
+
+    if (!usuariaExistente) {
+      return NextResponse.json(
+        { erro: "Usuária não encontrada no banco de dados." },
+        { status: 404 }
+      );
+    }
+
+    const usuariaAtualizada = await prisma.usuario.update({
+      where: { id: usuariaExistente.id },
+      data: { bio: bio?.trim() || null },
+    });
+
+    const { senha: _, ...usuariaSemSenha } = usuariaAtualizada;
+    return NextResponse.json(usuariaSemSenha, { status: 200 });
+  } catch (error) {
+    console.error("Erro ao atualizar perfil:", error);
+    return NextResponse.json(
+      { erro: "Erro interno ao atualizar perfil." },
       { status: 500 }
     );
   }

@@ -1,12 +1,52 @@
-
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+function obterDoisPrimeirosNomes(nomeCompleto?: string | null): string {
+  if (!nomeCompleto) return "";
+  return nomeCompleto.trim().split(/\s+/).slice(0, 2).join(" ");
+}
 
 export default function ContatoPage() {
   const router = useRouter();
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [nomeExibicao, setNomeExibicao] = useState("");
+  const [nomeCompleto, setNomeCompleto] = useState("");
   const [mensagem, setMensagem] = useState("");
+
+  useEffect(() => {
+    async function carregarUsuarioBanco() {
+      try {
+        const dadosSalvos = localStorage.getItem("usuarioLogado");
+        const usuarioLocal = dadosSalvos ? JSON.parse(dadosSalvos) : null;
+
+        if (usuarioLocal?.nome) {
+          setNomeCompleto(usuarioLocal.nome);
+          setNomeExibicao(obterDoisPrimeirosNomes(usuarioLocal.nome));
+        }
+
+        const query = usuarioLocal?.email
+          ? `?email=${encodeURIComponent(usuarioLocal.email)}`
+          : "";
+
+        const response = await fetch(`/api/usuario${query}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        if (response.ok) {
+          const usuario = await response.json();
+          setNomeCompleto(usuario.nome);
+          setNomeExibicao(obterDoisPrimeirosNomes(usuario.nome));
+        }
+      } catch (error) {
+        console.error("Erro ao carregar dados da apoiada:", error);
+      }
+    }
+
+    carregarUsuarioBanco();
+  }, []);
 
   function enviarMensagem() {
     if (!mensagem.trim()) {
@@ -16,13 +56,14 @@ export default function ContatoPage() {
 
     const destinatario = "beatrizsolangeedesign@gmail.com";
     const assunto = "Contato pelo ApoiaMulherIFB";
+    const assinatura = nomeCompleto || nomeExibicao || "Usuária ApoiaMulherIFB";
 
     const corpo =
       "Olá, equipe do ApoiaMulherIFB!\n\n" +
       "Entro em contato por meio da página de contato do projeto.\n\n" +
       "Minha mensagem:\n" +
       mensagem.trim() +
-      "\n\nAtenciosamente,\nMaria Júlia";
+      `\n\nAtenciosamente,\n${assinatura}`;
 
     const mailto =
       "mailto:" +
@@ -46,18 +87,18 @@ export default function ContatoPage() {
         "
       >
         {/* SAUDAÇÃO */}
-        <div className="font-vastago text-[16px] font-bold text-[#303030]">
-          Olá, <span className="text-[#BE89BD]">Maria Júlia</span>
+        <div className="font-vastago text-[14px] font-bold text-[#303030]">
+          Olá, <span className="text-[#BE89BD]">{nomeExibicao || "..."}</span>
         </div>
 
         {/* MENU */}
         <button
           type="button"
-          onClick={() => router.push("/ajuda")}
+          onClick={() => setMenuAberto(true)}
           className="
-            flex h-[34px] min-w-[65px] items-center
+            flex h-[30px] min-w-[60px] items-center
             justify-center rounded-full bg-[#BE89BD]
-            px-5 font-vastago text-[13px] font-bold
+            px-4 font-vastago text-[12px] font-bold
             text-white shadow-[0_4px_8px_rgba(190,137,189,0.25)]
             transition hover:bg-[#AA75A9]
           "
@@ -119,6 +160,54 @@ export default function ContatoPage() {
           </button>
         </div>
       </section>
+
+      {/* FUNDO AO ABRIR O MENU */}
+      {menuAberto && (
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          className="fixed inset-0 z-40 bg-black/10"
+          onClick={() => setMenuAberto(false)}
+        />
+      )}
+
+      {/* MENU LATERAL DA APOIADA */}
+      <aside
+        className={`fixed right-0 top-0 z-50 h-screen w-[160px] bg-[#FAFAFA] px-5 py-10 shadow-[-8px_0_25px_rgba(0,0,0,0.12)] transition-transform duration-300 ${
+          menuAberto ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
+        <div className="mb-8 whitespace-nowrap font-vastago text-[12px] font-bold">
+          <span className="text-[#BE89BD]">Apoia</span>
+          <span className="text-[#937FBE]">MulherIFB</span>
+        </div>
+        <nav className="flex flex-col gap-5">
+          <button
+            type="button"
+            onClick={() => router.push("/apoiada")}
+            className="flex items-center gap-2 whitespace-nowrap font-urbanist text-[12px] font-medium text-[#BE89BD] transition hover:text-[#937FBE]"
+          >
+            <span className="text-[18px]">🏠</span> Início
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenuAberto(false);
+              router.push("/contato");
+            }}
+            className="flex items-center gap-2 whitespace-nowrap font-urbanist text-[12px] font-medium text-[#BE89BD] transition hover:text-[#937FBE]"
+          >
+            <span className="text-[18px] font-bold">📞</span> Contato
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/perfil")}
+            className="flex h-[25px] items-center justify-center gap-2 rounded-full bg-[#BE89BD] font-urbanist text-[12px] font-medium text-white shadow-[0_4px_8px_rgba(190,137,189,0.25)] transition hover:bg-[#AA75A9]"
+          >
+            <span className="text-[18px]">👩🏽</span> Meu perfil
+          </button>
+        </nav>
+      </aside>
     </main>
   );
 }

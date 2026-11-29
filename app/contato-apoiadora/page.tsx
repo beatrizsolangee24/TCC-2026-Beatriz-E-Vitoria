@@ -1,30 +1,87 @@
-
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+function obterDoisPrimeirosNomes(nomeCompleto?: string | null): string {
+  if (!nomeCompleto) return "";
+  return nomeCompleto.trim().split(/\s+/).slice(0, 2).join(" ");
+}
+
 export default function ContatoApoiadoraPage() {
+  const [nomeExibicao, setNomeExibicao] = useState("");
+  const [nomeCompleto, setNomeCompleto] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [enviado, setEnviado] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    async function carregarUsuarioBanco() {
+      try {
+        const dadosSalvos = localStorage.getItem("usuarioLogado");
+        const usuarioLocal = dadosSalvos ? JSON.parse(dadosSalvos) : null;
+
+        if (usuarioLocal?.nome) {
+          setNomeCompleto(usuarioLocal.nome);
+          setNomeExibicao(obterDoisPrimeirosNomes(usuarioLocal.nome));
+        }
+
+        const query = usuarioLocal?.email
+          ? `?email=${encodeURIComponent(usuarioLocal.email)}`
+          : "";
+
+        const response = await fetch(`/api/usuario${query}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        if (response.ok) {
+          const usuario = await response.json();
+          setNomeCompleto(usuario.nome);
+          setNomeExibicao(obterDoisPrimeirosNomes(usuario.nome));
+        }
+      } catch (error) {
+        console.error("Erro ao carregar dados da apoiadora:", error);
+      }
+    }
+
+    carregarUsuarioBanco();
+  }, []);
 
   function enviarMensagem(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!mensagem.trim()) return;
 
-    // Salva a mensagem localmente para o protótipo.
-    localStorage.setItem("mensagemContatoApoiadora", mensagem);
+    const destinatario = "beatrizsolangeedesign@gmail.com";
+    const assunto = "Contato de Apoiadora - ApoiaMulherIFB";
+    const assinatura = nomeCompleto || nomeExibicao || "Apoiadora ApoiaMulherIFB";
+
+    const corpo =
+      "Olá, equipe do ApoiaMulherIFB!\n\n" +
+      "Entro em contato por meio da página de contato das apoiadoras.\n\n" +
+      "Minha mensagem:\n" +
+      mensagem.trim() +
+      `\n\nAtenciosamente,\n${assinatura}`;
+
+    const mailto =
+      "mailto:" +
+      destinatario +
+      "?subject=" +
+      encodeURIComponent(assunto) +
+      "&body=" +
+      encodeURIComponent(corpo);
+
     setEnviado(true);
     setMensagem("");
+    window.location.href = mailto;
   }
 
   return (
     <main className="min-h-screen bg-white">
       <header className="flex h-[59px] items-center justify-between border-b border-[#3D3D3D] px-8 md:px-12">
         <div className="font-vastago text-[14px] font-bold text-[#303030]">
-          Olá, <span className="text-[#BE89BD]">Ana Paula</span>
+          Olá, <span className="text-[#BE89BD]">{nomeExibicao || "..."}</span>
         </div>
 
         <button
@@ -57,7 +114,10 @@ export default function ContatoApoiadoraPage() {
           <textarea
             id="mensagem"
             value={mensagem}
-            onChange={(e) => setMensagem(e.target.value)}
+            onChange={(e) => {
+              setMensagem(e.target.value);
+              setEnviado(false);
+            }}
             placeholder="Digite sua mensagem aqui..."
             required
             rows={6}
@@ -73,7 +133,7 @@ export default function ContatoApoiadoraPage() {
 
           {enviado && (
             <p className="mt-4 font-urbanist text-[14px] text-[#937FBE]">
-              Mensagem registrada no protótipo com sucesso!
+              Abrindo seu aplicativo de e-mail para concluir o envio...
             </p>
           )}
         </form>

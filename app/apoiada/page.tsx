@@ -346,7 +346,7 @@ export default function AjudadaPage() {
         <nav className="flex flex-col gap-5">
           <button
             type="button"
-            onClick={() => router.push("/ajuda")}
+            onClick={() => router.push("/apoiada")}
             className="flex items-center gap-2 whitespace-nowrap font-urbanist text-[12px] font-medium text-[#BE89BD] transition hover:text-[#937FBE]"
           >
             <span className="text-[18px]">🏠</span> Início

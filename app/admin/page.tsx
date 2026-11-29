@@ -1,9 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-
 import {
   faGauge,
   faClipboardList,
@@ -12,156 +10,190 @@ import {
   faChartColumn,
 } from "@fortawesome/free-solid-svg-icons";
 
-type Inscricao = {
-  id: number;
-  nome: string;
-  email: string;
-  tipo: string;
-  data: string;
-  status: string;
+type DocumentoBanco = {
+  id: string;
+  tipo:
+    | "DOCUMENTO_IDENTIDADE"
+    | "COMPROVANTE_MATRICULA"
+    | "CADUNICO"
+    | "COMPROVANTE_RENDA"
+    | "COMPROVANTE_RESIDENCIA"
+    | "OUTROS";
+  urlArquivo: string;
+  criadoEm: string;
 };
 
-const inscricoesIniciais: Inscricao[] = [
-  {
-  id: 1,
-  nome: "Maria Júlia Queiroz",
-  email: "beatrizsolangeedesign@gmail.com",
-  tipo: "Participante",
-  data: "27/10/2026",
-  status: "Pendente",
-},
-  {
-    id: 2,
-    nome: "Ana Clara Martins",
-    email: "ana.clara@email.com",
-    tipo: "Participante",
-    data: "26/10/2026",
-    status: "Em análise",
-  },
-  {
-    id: 3,
-    nome: "Isabela Santos",
-    email: "isabela@email.com",
-    tipo: "Apoiadora",
-    data: "25/10/2026",
-    status: "Aprovada",
-  },
-  {
-    id: 4,
-    nome: "Juliana Oliveira",
-    email: "juliana@email.com",
-    tipo: "Participante",
-    data: "24/10/2026",
-    status: "Correção solicitada",
-  },
-];
+type UsuarioBanco = {
+  id: string;
+  nome: string;
+  email: string;
+  telefone: string | null;
+  matricula: string | null;
+  cpf: string | null;
+  tipo: "APOIADORA" | "AJUDADA" | "ADMIN";
+  vinculo: "ALUNA" | "SERVIDORA" | "EXTERNA" | null;
+  statusAprovacao: "PENDENTE" | "APROVADA" | "REJEITADA";
+  createdAt: string;
+  documentos: DocumentoBanco[];
+};
 
-const statusDisponiveis = [
+type StatusExibicao = "Pendente" | "Em análise" | "Aprovada" | "Rejeitada";
+
+const statusDisponiveis: StatusExibicao[] = [
   "Pendente",
   "Em análise",
   "Aprovada",
   "Rejeitada",
-  "Correção solicitada",
 ];
+
+const NOMES_DOCUMENTOS: Record<DocumentoBanco["tipo"], string> = {
+  DOCUMENTO_IDENTIDADE: "Identidade (RG/CNH)",
+  COMPROVANTE_MATRICULA: "Matrícula / Vínculo IFB",
+  COMPROVANTE_RESIDENCIA: "Residência",
+  COMPROVANTE_RENDA: "Renda",
+  CADUNICO: "CadÚnico",
+  OUTROS: "Outros",
+};
+
+function obterStatusExibicao(usuario: UsuarioBanco): StatusExibicao {
+  if (usuario.statusAprovacao === "APROVADA") return "Aprovada";
+  if (usuario.statusAprovacao === "REJEITADA") return "Rejeitada";
+  if (usuario.documentos && usuario.documentos.length > 0) return "Em análise";
+  return "Pendente";
+}
+
+function obterDescricaoPerfil(usuario: UsuarioBanco): string {
+  if (usuario.tipo === "AJUDADA") {
+    return "Participante (Apoiada)";
+  }
+
+  if (usuario.vinculo === "ALUNA") return "Apoiadora • Aluna IFB";
+  if (usuario.vinculo === "SERVIDORA") return "Apoiadora • Servidora IFB";
+  if (usuario.vinculo === "EXTERNA") return "Apoiadora • Externa";
+  return "Apoiadora";
+}
+
+function formatarData(dataIso: string): string {
+  try {
+    return new Date(dataIso).toLocaleDateString("pt-BR");
+  } catch {
+    return "-";
+  }
+}
 
 export default function AdminPage() {
-  const [inscricoes, setInscricoes] =
-    useState<Inscricao[]>(inscricoesIniciais);
-  const [carregado, setCarregado] = useState(false);
-
-
-useEffect(() => {
-  try {
-    const dadosSalvos = localStorage.getItem(
-      "apoia-mulher-inscricoes"
-    );
-
-    if (dadosSalvos) {
-      const inscricoesSalvas: Inscricao[] = JSON.parse(dadosSalvos);
-
-      const inscricoesAtualizadas = inscricoesSalvas.map(
-        (inscricao) =>
-          inscricao.id === 1
-            ? {
-                ...inscricao,
-                nome: "Maria Júlia Queiroz",
-                email: "beatrizsolangeedesign@gmail.com",
-                tipo: "Participante",
-              }
-            : inscricao
-      );
-
-      setInscricoes(inscricoesAtualizadas);
-    } else {
-      setInscricoes(inscricoesIniciais);
-    }
-  } catch {
-    console.error("Não foi possível carregar as inscrições salvas.");
-    setInscricoes(inscricoesIniciais);
-  } finally {
-    setCarregado(true);
-  }
-}, []);
-
-
-useEffect(() => {
-  if (!carregado) return;
-
-  localStorage.setItem(
-    "apoia-mulher-inscricoes",
-    JSON.stringify(inscricoes)
-  );
-}, [inscricoes, carregado]);
-    const [busca, setBusca] = useState("");
+  const [usuarios, setUsuarios] = useState<UsuarioBanco[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [atualizandoId, setAtualizandoId] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState<"TODOS" | "AJUDADA" | "APOIADORA">("TODOS");
   const [menuAtivo, setMenuAtivo] = useState("Inscrições");
 
-  const filtradas = inscricoes.filter((inscricao) =>
-    `${inscricao.nome} ${inscricao.email}`
-      .toLowerCase()
-      .includes(busca.toLowerCase())
-  );
+  async function carregarUsuarios() {
+    try {
+      const response = await fetch("/api/admin/usuarios", {
+        cache: "no-store",
+      });
 
-  function alterarStatus(id: number, status: string) {
-    setInscricoes((atuais) =>
-      atuais.map((inscricao) =>
-        inscricao.id === id
-          ? { ...inscricao, status }
-          : inscricao
-      )
-    );
+      if (response.ok) {
+        const dados: UsuarioBanco[] = await response.json();
+        setUsuarios(dados);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar usuárias:", error);
+    } finally {
+      setCarregando(false);
+    }
   }
 
-  const pendentes = inscricoes.filter(
-    (item) => item.status === "Pendente"
+  useEffect(() => {
+    carregarUsuarios();
+  }, []);
+
+  async function alterarStatus(id: string, novoStatusTexto: string) {
+    let statusBanco: "PENDENTE" | "APROVADA" | "REJEITADA" = "PENDENTE";
+
+    if (novoStatusTexto === "Aprovada") {
+      statusBanco = "APROVADA";
+    } else if (novoStatusTexto === "Rejeitada") {
+      statusBanco = "REJEITADA";
+    } else {
+      statusBanco = "PENDENTE";
+    }
+
+    setAtualizandoId(id);
+
+    try {
+      const response = await fetch("/api/admin/usuarios", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          statusAprovacao: statusBanco,
+        }),
+      });
+
+      if (response.ok) {
+        const usuarioAtualizado: UsuarioBanco = await response.json();
+        setUsuarios((atuais) =>
+          atuais.map((item) => (item.id === id ? usuarioAtualizado : item))
+        );
+      } else {
+        alert("Não foi possível atualizar o status no banco de dados.");
+      }
+    } catch (error) {
+      console.error("Erro ao atualizar status:", error);
+      alert("Erro de conexão com o servidor.");
+    } finally {
+      setAtualizandoId(null);
+    }
+  }
+
+  const filtradas = usuarios.filter((usuario) => {
+    const bateBusca = `${usuario.nome} ${usuario.email} ${usuario.matricula || ""} ${usuario.cpf || ""}`
+      .toLowerCase()
+      .includes(busca.toLowerCase());
+
+    const bateTipo =
+      filtroTipo === "TODOS" ? true : usuario.tipo === filtroTipo;
+
+    return bateBusca && bateTipo;
+  });
+
+  const pendentes = usuarios.filter(
+    (item) => obterStatusExibicao(item) === "Pendente"
   ).length;
 
-  const aprovadas = inscricoes.filter(
-    (item) => item.status === "Aprovada"
+  const emAnalise = usuarios.filter(
+    (item) => obterStatusExibicao(item) === "Em análise"
   ).length;
 
-  const emAnalise = inscricoes.filter(
-    (item) => item.status === "Em análise"
+  const aprovadas = usuarios.filter(
+    (item) => obterStatusExibicao(item) === "Aprovada"
   ).length;
 
-const menu = [
-  { nome: "Visão geral", icone: faGauge },
-  { nome: "Inscrições", icone: faClipboardList },
-  { nome: "Participantes", icone: faUsers },
-  { nome: "Documentos", icone: faFileLines },
-  { nome: "Relatórios", icone: faChartColumn },
-];
+  const totalDocumentos = usuarios.reduce(
+    (acc, item) => acc + (item.documentos?.length || 0),
+    0
+  );
+
+  const menu = [
+    { nome: "Visão geral", icone: faGauge },
+    { nome: "Inscrições", icone: faClipboardList },
+    { nome: "Participantes", icone: faUsers },
+    { nome: "Documentos", icone: faFileLines },
+    { nome: "Relatórios", icone: faChartColumn },
+  ];
 
   return (
     <div className="admin-layout">
       <aside className="admin-sidebar">
-       
-<div className="admin-brand">
-  <div>
-    <strong className="brand-name">ApoiaMulherIFB</strong>
-    <span>Painel administrativo</span>
-  </div>
-</div>
-
+        <div className="admin-brand">
+          <div>
+            <strong className="brand-name">ApoiaMulherIFB</strong>
+            <span>Painel administrativo</span>
+          </div>
+        </div>
 
         <div className="admin-section-label">MENU PRINCIPAL</div>
 
@@ -177,11 +209,11 @@ const menu = [
               }
             >
               <span className="nav-icon">
-               <FontAwesomeIcon icon={item.icone} />
-                </span>
+                <FontAwesomeIcon icon={item.icone} />
+              </span>
               {item.nome}
-              {item.nome === "Inscrições" && pendentes > 0 && (
-                <span className="nav-count">{pendentes}</span>
+              {item.nome === "Inscrições" && pendentes + emAnalise > 0 && (
+                <span className="nav-count">{pendentes + emAnalise}</span>
               )}
             </button>
           ))}
@@ -199,13 +231,17 @@ const menu = [
       <main className="admin-main">
         <header className="admin-topbar">
           <div>
-            <span className="breadcrumb">
-              ApoiaMulherIFB / Administração
-            </span>
+            <span className="breadcrumb">ApoiaMulherIFB / Administração</span>
             <h1>{menuAtivo}</h1>
           </div>
           <div className="admin-topbar-right">
-            <span className="admin-date">Painel de demonstração</span>
+            <button
+              type="button"
+              onClick={carregarUsuarios}
+              className="refresh-button"
+            >
+              Atualizar lista
+            </button>
             <div className="admin-avatar top-avatar">AD</div>
           </div>
         </header>
@@ -214,8 +250,8 @@ const menu = [
           <div>
             <h2>Olá, administradora! 👋</h2>
             <p>
-              Acompanhe as inscrições e gerencie as solicitações
-              do ApoiaMulherIFB.
+              Acompanhe as inscrições, confira os documentos enviados e aprove ou
+              rejeite as solicitações do ApoiaMulherIFB.
             </p>
           </div>
           <div className="welcome-decoration">♡</div>
@@ -227,8 +263,8 @@ const menu = [
               <span>Total de inscrições</span>
               <div className="stat-icon purple">▤</div>
             </div>
-            <strong>{inscricoes.length}</strong>
-            <p>Solicitações recebidas</p>
+            <strong>{usuarios.length}</strong>
+            <p>Cadastros no banco</p>
           </article>
 
           <article className="stat-card">
@@ -237,7 +273,7 @@ const menu = [
               <div className="stat-icon yellow">◷</div>
             </div>
             <strong>{pendentes}</strong>
-            <p>Aguardando análise</p>
+            <p>Aguardando envio de docs</p>
           </article>
 
           <article className="stat-card">
@@ -246,7 +282,7 @@ const menu = [
               <div className="stat-icon blue">⌕</div>
             </div>
             <strong>{emAnalise}</strong>
-            <p>Em avaliação administrativa</p>
+            <p>Documentos enviados</p>
           </article>
 
           <article className="stat-card">
@@ -260,18 +296,22 @@ const menu = [
         </section>
 
         {menuAtivo === "Inscrições" ||
-        menuAtivo === "Visão geral" ? (
+        menuAtivo === "Visão geral" ||
+        menuAtivo === "Participantes" ? (
           <section className="admin-panel">
             <div className="panel-heading">
               <div>
-                <h2>Inscrições recentes</h2>
+                <h2>
+                  {menuAtivo === "Participantes"
+                    ? "Participantes e Apoiadoras cadastradas"
+                    : "Inscrições recentes"}
+                </h2>
                 <p>
-                  Consulte as solicitações e atualize seus status.
+                  Consulte os dados, abra os anexos e atualize o status de
+                  aprovação no banco de dados.
                 </p>
               </div>
-              <span className="panel-total">
-                {filtradas.length} registros
-              </span>
+              <span className="panel-total">{filtradas.length} registros</span>
             </div>
 
             <div className="admin-filters">
@@ -279,10 +319,34 @@ const menu = [
                 <span>⌕</span>
                 <input
                   type="text"
-                  placeholder="Buscar por nome ou e-mail..."
+                  placeholder="Buscar por nome, e-mail, matrícula ou CPF..."
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                 />
+              </div>
+
+              <div className="filter-pills">
+                <button
+                  type="button"
+                  onClick={() => setFiltroTipo("TODOS")}
+                  className={filtroTipo === "TODOS" ? "pill active" : "pill"}
+                >
+                  Todas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroTipo("AJUDADA")}
+                  className={filtroTipo === "AJUDADA" ? "pill active" : "pill"}
+                >
+                  Apoiadas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroTipo("APOIADORA")}
+                  className={filtroTipo === "APOIADORA" ? "pill active" : "pill"}
+                >
+                  Apoiadoras
+                </button>
               </div>
             </div>
 
@@ -290,80 +354,175 @@ const menu = [
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>PARTICIPANTE</th>
-                    <th>TIPO</th>
+                    <th>USUÁRIA</th>
+                    <th>PERFIL / IDENTIFICAÇÃO</th>
+                    <th>DOCUMENTOS</th>
                     <th>DATA</th>
                     <th>STATUS</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtradas.map((inscricao) => (
-                    <tr key={inscricao.id}>
-                      <td>
-                        <div className="participant-cell">
-                          <div className="participant-avatar">
-                            {inscricao.nome
-                              .split(" ")
-                              .slice(0, 2)
-                              .map((parte) => parte[0])
-                              .join("")}
-                          </div>
-                          <div>
-                            <strong>{inscricao.nome}</strong>
-                            <span>{inscricao.email}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td>{inscricao.tipo}</td>
-                      <td>{inscricao.data}</td>
-                      <td>
-                        <select
-                          value={inscricao.status}
-                          onChange={(e) =>
-                            alterarStatus(
-                              inscricao.id,
-                              e.target.value
-                            )
-                          }
-                          className={`status-select status-${inscricao.status
-                            .toLowerCase()
-                            .normalize("NFD")
-                            .replace(/[\u0300-\u036f]/g, "")
-                            .replace(/\s+/g, "-")}`}
-                          aria-label={`Status de ${inscricao.nome}`}
-                        >
-                          {statusDisponiveis.map((status) => (
-                            <option key={status} value={status}>
-                              {status}
-                            </option>
-                          ))}
-                        </select>
+                  {carregando ? (
+                    <tr>
+                      <td colSpan={5} className="empty-state">
+                        Carregando inscrições do banco de dados...
                       </td>
                     </tr>
-                  ))}
-                  {filtradas.length === 0 && (
+                  ) : filtradas.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="empty-state">
+                        Nenhuma inscrição encontrada.
+                      </td>
+                    </tr>
+                  ) : (
+                    filtradas.map((usuario) => {
+                      const statusAtual = obterStatusExibicao(usuario);
+                      const identificacao = usuario.matricula
+                        ? `Matrícula: ${usuario.matricula}`
+                        : usuario.cpf
+                        ? `CPF: ${usuario.cpf}`
+                        : "Sem identificação";
+
+                      return (
+                        <tr key={usuario.id}>
+                          <td>
+                            <div className="participant-cell">
+                              <div className="participant-avatar">
+                                {usuario.nome
+                                  .trim()
+                                  .split(/\s+/)
+                                  .slice(0, 2)
+                                  .map((parte) => parte[0]?.toUpperCase())
+                                  .join("")}
+                              </div>
+                              <div>
+                                <strong>{usuario.nome}</strong>
+                                <span>{usuario.email}</span>
+                                {usuario.telefone && (
+                                  <span>Tel: {usuario.telefone}</span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="perfil-col">
+                              <strong>{obterDescricaoPerfil(usuario)}</strong>
+                              <span>{identificacao}</span>
+                            </div>
+                          </td>
+                          <td>
+                            {usuario.documentos && usuario.documentos.length > 0 ? (
+                              <div className="docs-list">
+                                {usuario.documentos.map((doc) => (
+                                  <a
+                                    key={doc.id}
+                                    href={doc.urlArquivo}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="doc-badge"
+                                  >
+                                    📄 {NOMES_DOCUMENTOS[doc.tipo] || doc.tipo}
+                                  </a>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="no-docs">Nenhum arquivo enviado</span>
+                            )}
+                          </td>
+                          <td>{formatarData(usuario.createdAt)}</td>
+                          <td>
+                            <select
+                              value={statusAtual}
+                              disabled={atualizandoId === usuario.id}
+                              onChange={(e) =>
+                                alterarStatus(usuario.id, e.target.value)
+                              }
+                              className={`status-select status-${statusAtual
+                                .toLowerCase()
+                                .normalize("NFD")
+                                .replace(/[\u0300-\u036f]/g, "")
+                                .replace(/\s+/g, "-")}`}
+                              aria-label={`Status de ${usuario.nome}`}
+                            >
+                              {statusDisponiveis.map((status) => (
+                                <option key={status} value={status}>
+                                  {status}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : menuAtivo === "Documentos" ? (
+          <section className="admin-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Documentos recebidos</h2>
+                <p>Clique em qualquer arquivo para visualizar em nova aba.</p>
+              </div>
+              <span className="panel-total">{totalDocumentos} arquivos</span>
+            </div>
+
+            <div className="admin-table-wrapper">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>USUÁRIA</th>
+                    <th>TIPO DE DOCUMENTO</th>
+                    <th>ENVIO</th>
+                    <th>ARQUIVO</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usuarios.flatMap((usuario) =>
+                    (usuario.documentos || []).map((doc) => (
+                      <tr key={doc.id}>
+                        <td>
+                          <strong>{usuario.nome}</strong>
+                          <div style={{ fontSize: 10, color: "#9b93a1" }}>
+                            {obterDescricaoPerfil(usuario)}
+                          </div>
+                        </td>
+                        <td>{NOMES_DOCUMENTOS[doc.tipo] || doc.tipo}</td>
+                        <td>{formatarData(doc.criadoEm)}</td>
+                        <td>
+                          <a
+                            href={doc.urlArquivo}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="doc-badge"
+                          >
+                            Abrir anexo ↗
+                          </a>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                  {totalDocumentos === 0 && (
                     <tr>
                       <td colSpan={4} className="empty-state">
-                        Nenhuma inscrição encontrada.
+                        Nenhum documento foi enviado até o momento.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
-
-            <div className="panel-footer">
-              <span>
-                Os dados exibidos são fictícios para demonstração.
-              </span>
-            </div>
           </section>
         ) : (
           <section className="admin-panel placeholder-panel">
             <div className="placeholder-icon">♡</div>
-            <h2>{menuAtivo}</h2>
+            <h2>Resumo do Sistema</h2>
             <p>
-              Esta seção será desenvolvida na próxima etapa.
+              Total de {usuarios.length} cadastros ativos ({aprovadas} aprovadas,{" "}
+              {emAnalise} em análise e {pendentes} pendentes) com{" "}
+              {totalDocumentos} documentos anexados.
             </p>
             <button
               className="back-button"
@@ -409,18 +568,6 @@ const menu = [
           padding: 0 7px 34px;
         }
 
-        .brand-icon {
-          width: 43px;
-          height: 43px;
-          border-radius: 14px;
-          background: linear-gradient(135deg, var(--pink), var(--lilac));
-          color: white;
-          display: grid;
-          place-items: center;
-          font-size: 24px;
-          font-weight: 800;
-        }
-
         .admin-brand strong,
         .admin-brand span,
         .admin-user-info strong,
@@ -428,17 +575,18 @@ const menu = [
           display: block;
         }
 
-      .admin-brand .brand-name {
-  display: block;
-  font-family: var(--font-vastago, "Vastago Grotesk"), sans-serif;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  background: linear-gradient(90deg, #BE89BD 0%, #937FBE 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
+        .admin-brand .brand-name {
+          display: block;
+          font-family: var(--font-vastago, "Vastago Grotesk"), sans-serif;
+          font-size: 17px;
+          font-weight: 800;
+          letter-spacing: -0.5px;
+          background: linear-gradient(90deg, #be89bd 0%, #937fbe 100%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          -webkit-text-fill-color: transparent;
+        }
+
         .admin-brand span {
           margin-top: 4px;
           font-size: 11px;
@@ -564,12 +712,24 @@ const menu = [
         .admin-topbar-right {
           display: flex;
           align-items: center;
-          gap: 16px;
+          gap: 14px;
         }
 
-        .admin-date {
+        .refresh-button {
+          border: 1px solid #e2d4ec;
+          background: #fff;
+          color: #765ca3;
+          border-radius: 9px;
+          padding: 8px 13px;
+          font: inherit;
           font-size: 11px;
-          color: #817989;
+          font-weight: 700;
+          cursor: pointer;
+          transition: 0.2s;
+        }
+
+        .refresh-button:hover {
+          background: #f6f0fa;
         }
 
         .top-avatar {
@@ -698,12 +858,19 @@ const menu = [
 
         .admin-filters {
           padding: 0 23px 18px;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
         }
 
         .admin-search {
           display: flex;
           align-items: center;
           gap: 9px;
+          flex: 1;
+          min-width: 240px;
           max-width: 370px;
           padding: 0 12px;
           height: 39px;
@@ -723,6 +890,30 @@ const menu = [
           font-size: 12px;
         }
 
+        .filter-pills {
+          display: flex;
+          gap: 6px;
+        }
+
+        .pill {
+          border: 1px solid #eae4ed;
+          background: #fff;
+          color: #77717f;
+          border-radius: 8px;
+          padding: 7px 12px;
+          font: inherit;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: 0.2s;
+        }
+
+        .pill.active {
+          background: #f1eaf7;
+          border-color: #d7c3e8;
+          color: #765ca3;
+        }
+
         .admin-table-wrapper {
           overflow-x: auto;
         }
@@ -731,7 +922,6 @@ const menu = [
           width: 100%;
           border-collapse: collapse;
           text-align: left;
-          white-space: nowrap;
         }
 
         .admin-table thead {
@@ -744,6 +934,7 @@ const menu = [
           font-size: 9px;
           letter-spacing: 0.8px;
           font-weight: 800;
+          white-space: nowrap;
         }
 
         .admin-table td {
@@ -751,6 +942,7 @@ const menu = [
           border-top: 1px solid #f1edf3;
           font-size: 12px;
           color: #716a79;
+          vertical-align: middle;
         }
 
         .participant-cell {
@@ -773,20 +965,57 @@ const menu = [
         }
 
         .participant-cell strong,
-        .participant-cell span {
+        .participant-cell span,
+        .perfil-col strong,
+        .perfil-col span {
           display: block;
         }
 
-        .participant-cell strong {
+        .participant-cell strong,
+        .perfil-col strong {
           color: #413948;
           font-size: 12px;
           font-weight: 800;
         }
 
-        .participant-cell span {
-          margin-top: 5px;
+        .participant-cell span,
+        .perfil-col span {
+          margin-top: 4px;
           font-size: 10px;
           color: #9b93a1;
+        }
+
+        .docs-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          max-width: 260px;
+        }
+
+        .doc-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 5px 9px;
+          border-radius: 7px;
+          background: #f6f0fa;
+          border: 1px solid #e6d7f0;
+          color: #765ca3;
+          font-size: 10px;
+          font-weight: 700;
+          text-decoration: none;
+          white-space: nowrap;
+          transition: 0.2s;
+        }
+
+        .doc-badge:hover {
+          background: #eadcf5;
+        }
+
+        .no-docs {
+          font-size: 11px;
+          color: #b1a8b8;
+          font-style: italic;
         }
 
         .status-select {
@@ -801,23 +1030,20 @@ const menu = [
           outline-offset: 2px;
         }
 
+        .status-select:disabled {
+          opacity: 0.6;
+          cursor: wait;
+        }
+
         .status-pendente { background: #fff3d9; color: #9b7424; }
         .status-em-analise { background: #e7efff; color: #5275b2; }
         .status-aprovada { background: #e2f4e8; color: #43835a; }
         .status-rejeitada { background: #fce7e7; color: #b74f58; }
-        .status-correcao-solicitada { background: #f1e8fa; color: #8663a7; }
 
         .empty-state {
           padding: 35px !important;
           text-align: center;
           color: #999 !important;
-        }
-
-        .panel-footer {
-          padding: 15px 23px;
-          border-top: 1px solid #f1edf3;
-          color: #a098a7;
-          font-size: 10px;
         }
 
         .placeholder-panel {
@@ -924,10 +1150,6 @@ const menu = [
 
           .admin-topbar h1 {
             font-size: 21px;
-          }
-
-          .admin-date {
-            display: none;
           }
 
           .admin-welcome {

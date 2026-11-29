@@ -48,7 +48,7 @@ export default function LoginPage() {
         if (perfilBanco === "APOIADORA") {
           router.push("/apoiadora");
         } else if (perfilBanco === "AJUDADA") {
-          router.push("/ajuda");
+          router.push("/apoiada");
         } else if (perfilBanco === "ADMIN") {
           router.push("/admin");
         }
