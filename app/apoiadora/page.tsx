@@ -177,5 +177,4 @@ export default function AjudadaPage() {
         </nav>
       </aside>
     </main>
-  );
-}
+  );}

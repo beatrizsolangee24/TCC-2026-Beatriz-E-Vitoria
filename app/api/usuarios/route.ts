@@ -5,7 +5,6 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-// Validação com Política de Senha Forte
 const usuarioSchema = z.object({
   nome: z.string().min(3, "O nome deve ter pelo menos 3 caracteres"),
   tipo: z.enum(["APOIADORA", "AJUDADA", "ADMIN"]),
