@@ -4,38 +4,78 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
+const NOMES_PERFIL: Record<string, string> = {
+  AJUDADA: "Preciso de Ajuda",
+  APOIADORA: "Apoiadora",
+  ADMIN: "Admin",
+};
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { email, senha } = body;
+    const { email, senha, tipo } = body;
 
     if (!email || !senha) {
-      return NextResponse.json({ erro: "E-mail e senha são obrigatórios." }, { status: 400 });
+      return NextResponse.json(
+        { erro: "E-mail e senha são obrigatórios." },
+        { status: 400 }
+      );
     }
 
     const usuario = await prisma.usuario.findUnique({
-      where: { email: email },
+      where: { email: email.toLowerCase().trim() },
     });
 
     if (!usuario) {
-      return NextResponse.json({ erro: "E-mail ou senha incorretos." }, { status: 401 });
+      return NextResponse.json(
+        { erro: "E-mail ou senha incorretos." },
+        { status: 401 }
+      );
     }
 
     const senhaValida = await bcrypt.compare(senha, usuario.senha);
 
     if (!senhaValida) {
-      return NextResponse.json({ erro: "E-mail ou senha incorretos." }, { status: 401 });
+      return NextResponse.json(
+        { erro: "E-mail ou senha incorretos." },
+        { status: 401 }
+      );
+    }
+
+    // Impede entrar pela aba errada e avisa qual é o perfil cadastrado no banco
+    if (tipo && usuario.tipo !== tipo) {
+      const abaCorreta = NOMES_PERFIL[usuario.tipo] || usuario.tipo;
+      return NextResponse.json(
+        {
+          erro: `Este e-mail está cadastrado no perfil "${abaCorreta}". Selecione a aba "${abaCorreta}" para entrar.`,
+        },
+        { status: 403 }
+      );
     }
 
     const { senha: _, ...usuarioSemSenha } = usuario;
 
-    return NextResponse.json({
-      mensagem: "Login realizado com sucesso",
-      usuario: usuarioSemSenha,
-      tipoReal: usuario.tipo 
-    }, { status: 200 });
+    const response = NextResponse.json(
+      {
+        mensagem: "Login realizado com sucesso",
+        usuario: usuarioSemSenha,
+        tipoReal: usuario.tipo,
+      },
+      { status: 200 }
+    );
 
+    // Salva o e-mail em cookie para o GET /api/usuario identificar a usuária
+    response.cookies.set("user_email", usuario.email, {
+      httpOnly: true,
+      path: "/",
+      sameSite: "lax",
+    });
+
+    return response;
   } catch (error) {
-    return NextResponse.json({ erro: "Erro interno no servidor." }, { status: 500 });
+    return NextResponse.json(
+      { erro: "Erro interno no servidor." },
+      { status: 500 }
+    );
   }
 }

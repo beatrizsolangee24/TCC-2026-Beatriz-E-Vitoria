@@ -9,10 +9,11 @@ const prisma = new PrismaClient();
 const usuarioSchema = z.object({
   nome: z.string().min(3, "O nome deve ter pelo menos 3 caracteres"),
   tipo: z.enum(["APOIADORA", "AJUDADA", "ADMIN"]),
+  vinculo: z.enum(["ALUNA", "SERVIDORA", "EXTERNA"]).optional(),
   email: z.string().email("E-mail inválido"),
   telefone: z.string().min(8, "Telefone inválido"),
-  matricula: z.string().optional(),
-  cpf: z.string().optional(),
+  matricula: z.string().max(12, "A matrícula deve ter no máximo 12 caracteres").optional(),
+  cpf: z.string().max(14, "O CPF deve ter no máximo 14 caracteres").optional(),
   senha: z
     .string()
     .min(8, "A senha deve ter no mínimo 8 caracteres")
@@ -26,27 +27,58 @@ export async function POST(request: Request) {
     const body = await request.json();
     const dadosValidados = usuarioSchema.parse(body);
 
-    // Validações de Documento
-    if (dadosValidados.tipo === "AJUDADA" && !dadosValidados.matricula) {
-      return NextResponse.json({ erro: "Alunas precisam informar a matrícula do IFB." }, { status: 400 });
-    }
-    if (dadosValidados.tipo === "APOIADORA" && !dadosValidados.matricula && !dadosValidados.cpf) {
-      return NextResponse.json({ erro: "Informe a Matrícula ou o CPF." }, { status: 400 });
+    if (dadosValidados.tipo === "AJUDADA" && !dadosValidados.matricula?.trim()) {
+      return NextResponse.json(
+        { erro: "Alunas precisam informar a matrícula do IFB." },
+        { status: 400 }
+      );
     }
 
-    // Verifica se já existe na base de dados
+    if (dadosValidados.tipo === "APOIADORA") {
+      if (!dadosValidados.vinculo) {
+        return NextResponse.json(
+          { erro: "Selecione o seu vínculo com o IFB." },
+          { status: 400 }
+        );
+      }
+
+      if (
+        (dadosValidados.vinculo === "ALUNA" || dadosValidados.vinculo === "SERVIDORA") &&
+        !dadosValidados.matricula?.trim()
+      ) {
+        return NextResponse.json(
+          { erro: "Alunas e servidoras do IFB precisam informar a matrícula." },
+          { status: 400 }
+        );
+      }
+
+      if (dadosValidados.vinculo === "EXTERNA" && !dadosValidados.cpf?.trim()) {
+        return NextResponse.json(
+          { erro: "Apoiadoras da comunidade externa precisam informar o CPF." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const emailNormalizado = dadosValidados.email.toLowerCase().trim();
+    const matriculaLimpa = dadosValidados.matricula?.trim() || null;
+    const cpfLimpo = dadosValidados.cpf?.trim() || null;
+
     const usuarioExistente = await prisma.usuario.findFirst({
       where: {
         OR: [
-          { email: dadosValidados.email },
-          ...(dadosValidados.matricula ? [{ matricula: dadosValidados.matricula }] : []),
-          ...(dadosValidados.cpf ? [{ cpf: dadosValidados.cpf }] : []),
+          { email: emailNormalizado },
+          ...(matriculaLimpa ? [{ matricula: matriculaLimpa }] : []),
+          ...(cpfLimpo ? [{ cpf: cpfLimpo }] : []),
         ],
       },
     });
 
     if (usuarioExistente) {
-      return NextResponse.json({ erro: "Já existe um cadastro com este E-mail, Matrícula ou CPF." }, { status: 409 });
+      return NextResponse.json(
+        { erro: "Já existe um cadastro com este E-mail, Matrícula ou CPF." },
+        { status: 409 }
+      );
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -54,24 +86,24 @@ export async function POST(request: Request) {
 
     const novaUsuaria = await prisma.usuario.create({
       data: {
-        nome: dadosValidados.nome,
+        nome: dadosValidados.nome.trim(),
         tipo: dadosValidados.tipo,
-        email: dadosValidados.email,
-        telefone: dadosValidados.telefone,
-        matricula: dadosValidados.matricula || null,
-        cpf: dadosValidados.cpf || null,
+        vinculo: dadosValidados.vinculo || null,
+        email: emailNormalizado,
+        telefone: dadosValidados.telefone.trim(),
+        matricula: matriculaLimpa,
+        cpf: cpfLimpo,
         senha: senhaCriptografada,
       },
     });
 
-    // Remove a senha antes de devolver a resposta
     const { senha: _, ...usuariaSemSenha } = novaUsuaria;
     return NextResponse.json(usuariaSemSenha, { status: 201 });
-
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ erro: error.issues[0].message }, { status: 400 });
     }
+    console.error("Erro ao cadastrar usuária:", error);
     return NextResponse.json({ erro: "Erro interno no servidor." }, { status: 500 });
   }
 }
@@ -94,6 +126,7 @@ export async function GET(request: Request) {
 
     const usuaria = await prisma.usuario.findFirst({
       where: { email: emailBusca.toLowerCase().trim() },
+      include: { documentos: true },
     });
 
     if (!usuaria) {
