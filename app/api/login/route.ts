@@ -22,8 +22,53 @@ export async function POST(request: Request) {
       );
     }
 
+    const emailNormalizado = email.toLowerCase().trim();
+
+    // Fluxo exclusivo para a tabela Administrador
+    if (tipo === "ADMIN") {
+      const admin = await prisma.administrador.findUnique({
+        where: { email: emailNormalizado },
+      });
+
+      if (!admin) {
+        return NextResponse.json(
+          { erro: "E-mail ou senha incorretos." },
+          { status: 401 }
+        );
+      }
+
+      const senhaValida = await bcrypt.compare(senha, admin.senha);
+
+      if (!senhaValida) {
+        return NextResponse.json(
+          { erro: "E-mail ou senha incorretos." },
+          { status: 401 }
+        );
+      }
+
+      const { senha: _, ...adminSemSenha } = admin;
+
+      const response = NextResponse.json(
+        {
+          mensagem: "Login realizado com sucesso",
+          usuario: { ...adminSemSenha, tipo: "ADMIN" },
+          tipoReal: "ADMIN",
+        },
+        { status: 200 }
+      );
+
+      response.cookies.set("user_email", admin.email, {
+        httpOnly: true,
+        path: "/",
+        sameSite: "lax",
+      });
+
+      return response;
+    }
+
+    // Fluxo para Ajuda e Apoiadora na tabela Usuario
     const usuario = await prisma.usuario.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { email: emailNormalizado },
     });
 
     if (!usuario) {
@@ -42,7 +87,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Impede entrar pela aba errada e avisa qual é o perfil cadastrado no banco
     if (tipo && usuario.tipo !== tipo) {
       const abaCorreta = NOMES_PERFIL[usuario.tipo] || usuario.tipo;
       return NextResponse.json(
@@ -64,7 +108,6 @@ export async function POST(request: Request) {
       { status: 200 }
     );
 
-    // Salva o e-mail em cookie para o GET /api/usuario identificar a usuária
     response.cookies.set("user_email", usuario.email, {
       httpOnly: true,
       path: "/",
