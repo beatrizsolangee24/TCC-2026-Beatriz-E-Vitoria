@@ -24,25 +24,27 @@ export async function POST(request: Request) {
 
     const emailNormalizado = email.toLowerCase().trim();
 
-    // Fluxo exclusivo para a tabela Administrador
-    if (tipo === "ADMIN") {
-      const admin = await prisma.administrador.findUnique({
-        where: { email: emailNormalizado },
-      });
+    // 1. Verifica primeiro na tabela administradores
+    const admin = await prisma.administrador.findUnique({
+      where: { email: emailNormalizado },
+    });
 
-      if (!admin) {
-        return NextResponse.json(
-          { erro: "E-mail ou senha incorretos." },
-          { status: 401 }
-        );
-      }
-
+    if (admin) {
       const senhaValida = await bcrypt.compare(senha, admin.senha);
 
       if (!senhaValida) {
         return NextResponse.json(
           { erro: "E-mail ou senha incorretos." },
           { status: 401 }
+        );
+      }
+
+      if (tipo && tipo.toUpperCase() !== "ADMIN") {
+        return NextResponse.json(
+          {
+            erro: 'Este e-mail está cadastrado no perfil "Admin". Selecione a aba "Admin" para entrar.',
+          },
+          { status: 403 }
         );
       }
 
@@ -66,7 +68,7 @@ export async function POST(request: Request) {
       return response;
     }
 
-    // Fluxo para Ajuda e Apoiadora na tabela Usuario
+    // 2. Caso não seja admin, procura na tabela usuarios
     const usuario = await prisma.usuario.findUnique({
       where: { email: emailNormalizado },
     });
