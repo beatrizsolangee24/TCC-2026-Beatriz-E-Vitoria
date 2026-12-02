@@ -12,14 +12,12 @@ export async function GET() {
       },
       select: {
         id: true,
-        nome: true,
-        email: true,
-        telefone: true,
+        codigo: true,
         vinculo: true,
         bio: true,
       },
       orderBy: {
-        nome: "asc",
+        createdAt: "desc",
       },
     });
 
