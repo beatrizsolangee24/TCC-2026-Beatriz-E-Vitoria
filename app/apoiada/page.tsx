@@ -5,15 +5,18 @@ import { useRouter } from "next/navigation";
 
 type StatusTela = "CARREGANDO" | "PENDENTE" | "REJEITADA" | "EM_ANALISE" | "APROVADA";
 
-interface ApoiadoraAprovada {
+interface ApoiadoraAnonima {
   id: string;
-  nome: string;
-  email: string;
-  curso?: string | null;
-  telefone?: string | null;
-  descricao?: string | null;
-  areaAjuda?: string | null;
+  codigo?: string | null;
+  vinculo?: "ALUNA" | "SERVIDORA" | "EXTERNA" | null;
+  bio?: string | null;
 }
+
+const ROTULO_VINCULO: Record<string, string> = {
+  ALUNA: "Estudante IFB",
+  SERVIDORA: "Servidora IFB",
+  EXTERNA: "Comunidade Externa",
+};
 
 function obterDoisPrimeirosNomes(nomeCompleto?: string | null): string {
   if (!nomeCompleto) return "";
@@ -28,7 +31,7 @@ export default function AjudadaPage() {
   const router = useRouter();
 
   const [statusProgresso, setStatusProgresso] = useState<StatusTela>("CARREGANDO");
-  const [apoiadorasAprovadas, setApoiadorasAprovadas] = useState<ApoiadoraAprovada[]>([]);
+  const [apoiadorasAprovadas, setApoiadorasAprovadas] = useState<ApoiadoraAnonima[]>([]);
   const [carregandoApoiadoras, setCarregandoApoiadoras] = useState(false);
 
   const [arquivos, setArquivos] = useState<{
@@ -353,8 +356,8 @@ export default function AjudadaPage() {
                 <br />
                 estará sozinha
               </h1>
-              <p className="mx-auto mt-3 max-w-[600px] font-urbanist text-[15px] text-gray-500">
-                Conheça as apoiadoras verificadas pela coordenação do IFB prontas para acolher e ajudar você.
+              <p className="mx-auto mt-3 max-w-[620px] font-urbanist text-[15px] text-gray-500">
+                Abaixo estão as apoiadoras verificadas disponíveis na rede. Para garantir sua segurança e privacidade, toda conexão é intermediada pela coordenação do IFB.
               </p>
             </div>
 
@@ -370,70 +373,58 @@ export default function AjudadaPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {apoiadorasAprovadas.map((apoiadora) => {
-                  const iniciais = apoiadora.nome
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((n) => n[0]?.toUpperCase())
-                    .join("");
-
-                  return (
-                    <div
-                      key={apoiadora.id}
-                      className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-[#F8F9FA] p-6 shadow-sm transition hover:border-[#BE89BD]"
-                    >
-                      <div>
-                        <div className="mb-4 flex items-center gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#BE89BD] font-vastago text-[15px] font-bold text-white">
-                            {iniciais}
-                          </div>
-                          <div>
-                            <h3 className="font-vastago text-[16px] font-bold text-[#303030]">
-                              {apoiadora.nome}
-                            </h3>
-                            <span className="inline-block rounded-full bg-green-100 px-2.5 py-0.5 font-urbanist text-[11px] font-bold text-green-700">
-                              Apoiadora Verificada
-                            </span>
-                          </div>
+                {apoiadorasAprovadas.map((apoiadora, index) => (
+                  <div
+                    key={apoiadora.id}
+                    className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-[#F8F9FA] p-6 shadow-sm"
+                  >
+                    <div>
+                      <div className="mb-4 flex items-center gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#BE89BD]/15 text-[#BE89BD]">
+                          <svg
+                            className="h-6 w-6"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                            />
+                          </svg>
                         </div>
-
-                        {apoiadora.curso && (
-                          <p className="mb-2 font-urbanist text-[13px] font-semibold text-[#937FBE]">
-                            {apoiadora.curso}
-                          </p>
-                        )}
-
-                        {apoiadora.descricao && (
-                          <p className="mb-4 line-clamp-3 font-urbanist text-[13px] leading-relaxed text-gray-600">
-                            {apoiadora.descricao}
-                          </p>
-                        )}
-
-                        <div className="mb-4 space-y-1 font-urbanist text-[12px] text-gray-500">
-                          <p>
-                            <strong className="text-[#303030]">E-mail:</strong> {apoiadora.email}
-                          </p>
-                          {apoiadora.telefone && (
-                            <p>
-                              <strong className="text-[#303030]">Telefone:</strong> {apoiadora.telefone}
-                            </p>
-                          )}
+                        <div>
+                          <h3 className="font-vastago text-[15px] font-bold text-[#303030]">
+                            {apoiadora.codigo
+                              ? `Apoiadora #${apoiadora.codigo}`
+                              : `Apoiadora Verificada #${index + 1}`}
+                          </h3>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            <span className="inline-block rounded-full bg-green-100 px-2.5 py-0.5 font-urbanist text-[11px] font-bold text-green-700">
+                              Verificada pelo IFB
+                            </span>
+                            {apoiadora.vinculo && (
+                              <span className="inline-block rounded-full bg-[#937FBE]/15 px-2.5 py-0.5 font-urbanist text-[11px] font-bold text-[#937FBE]">
+                                {ROTULO_VINCULO[apoiadora.vinculo] || apoiadora.vinculo}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          router.push(`/contato?apoiadoraId=${encodeURIComponent(apoiadora.id)}`)
-                        }
-                        className="mt-2 flex h-[38px] w-full items-center justify-center rounded-full bg-[#BE89BD] font-vastago text-[13px] font-bold text-white shadow-[0_4px_10px_rgba(190,137,189,0.25)] transition hover:bg-[#AA75A9]"
-                      >
-                        Entrar em contato
-                      </button>
+                      <p className="mb-4 font-urbanist text-[13px] leading-relaxed text-gray-600">
+                        {apoiadora.bio ||
+                          "Disponível para acolhimento e suporte através da rede Apoia Mulher IFB."}
+                      </p>
                     </div>
-                  );
-                })}
+
+                    <div className="mt-2 rounded-xl border border-[#D5C5D4]/60 bg-[#F9F0F8] px-3 py-2.5 text-center font-urbanist text-[12px] font-medium text-[#505050]">
+                      Intermediação realizada pela coordenação do IFB
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
