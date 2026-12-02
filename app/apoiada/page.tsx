@@ -334,11 +334,59 @@ export default function AjudadaPage() {
         )}
 
         {statusProgresso === "APROVADA" && (
-          <h1 className="text-center font-vastago text-[42px] font-bold leading-[1.02] text-[#303030] md:text-[58px]">
-            Você <span className="text-[#BE89BD]">nunca mais</span>
-            <br />
-            estará sozinha
-          </h1>
+          <div className="flex w-full max-w-[660px] animate-in fade-in duration-500 flex-col items-center text-center">
+            <span className="mb-4 inline-block rounded-full bg-[#F9F0F8] px-4 py-1 font-urbanist text-[12px] font-bold text-[#BE89BD]">
+              Cadastro Aprovado
+            </span>
+
+            <h1 className="font-vastago text-[42px] font-bold leading-[1.02] text-[#303030] md:text-[58px]">
+              Você <span className="text-[#BE89BD]">nunca mais</span>
+              <br />
+              estará sozinha
+            </h1>
+
+            <div className="mt-8 w-full rounded-2xl border border-[#D5C5D4] bg-[#F9F0F8] p-6 shadow-sm sm:p-8">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#BE89BD]/15 text-[#BE89BD]">
+                <svg
+                  className="h-6 w-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                  />
+                </svg>
+              </div>
+
+              <h2 className="font-vastago text-[18px] font-bold text-[#303030]">
+                Seu perfil já está disponível na rede de apoio
+              </h2>
+
+              <p className="mt-2 font-urbanist text-[15px] leading-relaxed text-[#505050]">
+                Aguarde uma mensagem no seu e-mail
+                {emailUsuario ? (
+                  <>
+                    {" "}
+                    (<strong className="text-[#303030]">{emailUsuario}</strong>)
+                  </>
+                ) : null}
+                : a administração do IFB entrará em contato com você assim que uma
+                apoiadora escolher ajudá-la.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => router.push("/perfil")}
+                className="mx-auto mt-5 flex h-[40px] items-center justify-center rounded-full border border-[#BE89BD] bg-white px-6 font-vastago text-[13px] font-bold text-[#BE89BD] transition hover:bg-[#BE89BD] hover:text-white"
+              >
+                Revisar minha descrição no perfil
+              </button>
+            </div>
+          </div>
         )}
       </section>
 
