@@ -49,6 +49,23 @@ export async function GET(request: Request) {
       );
     }
 
+    if (!usuario.codigo && usuario.tipo !== "ADMIN") {
+      for (let tentativa = 0; tentativa < 5; tentativa++) {
+        const novoCodigo = String(Math.floor(10000 + Math.random() * 90000));
+        try {
+          const atualizado = await prisma.usuario.update({
+            where: { id: usuario.id },
+            data: { codigo: novoCodigo },
+            select: { codigo: true },
+          });
+          usuario.codigo = atualizado.codigo;
+          break;
+        } catch {
+          // Gera outro código caso o número já esteja em uso
+        }
+      }
+    }
+
     return NextResponse.json(usuario, { status: 200 });
   } catch (error) {
     console.error("Erro ao buscar usuária:", error);

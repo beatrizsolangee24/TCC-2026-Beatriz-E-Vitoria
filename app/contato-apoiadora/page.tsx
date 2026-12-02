@@ -12,6 +12,7 @@ export default function ContatoApoiadoraPage() {
   const [nomeExibicao, setNomeExibicao] = useState("");
   const [nomeCompleto, setNomeCompleto] = useState("");
   const [emailUsuario, setEmailUsuario] = useState("");
+  const [codigoUsuario, setCodigoUsuario] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [enviado, setEnviado] = useState(false);
   const router = useRouter();
@@ -29,6 +30,9 @@ export default function ContatoApoiadoraPage() {
         if (usuarioLocal?.email) {
           setEmailUsuario(usuarioLocal.email);
         }
+        if (usuarioLocal?.codigo) {
+          setCodigoUsuario(usuarioLocal.codigo);
+        }
 
         const query = usuarioLocal?.email
           ? `?email=${encodeURIComponent(usuarioLocal.email)}`
@@ -44,6 +48,7 @@ export default function ContatoApoiadoraPage() {
           setNomeCompleto(usuario.nome);
           setNomeExibicao(obterDoisPrimeirosNomes(usuario.nome));
           if (usuario.email) setEmailUsuario(usuario.email);
+          if (usuario.codigo) setCodigoUsuario(usuario.codigo);
         }
       } catch (error) {
         console.error("Erro ao carregar dados da apoiadora:", error);
@@ -59,16 +64,21 @@ export default function ContatoApoiadoraPage() {
     if (!mensagem.trim()) return;
 
     const destinatario = "beatrizsolangeedesign@gmail.com";
-    const assunto = "Contato de Apoiadora - ApoiaMulherIFB";
+    const codigoTexto = codigoUsuario || "Não informado";
+    const assunto = `Contato de Apoiadora (Código: ${codigoTexto}) - ApoiaMulherIFB`;
     const assinatura = nomeCompleto || nomeExibicao || "Apoiadora ApoiaMulherIFB";
-    const contatoRemetente = emailUsuario ? `\nE-mail: ${emailUsuario}` : "";
+    const linhaEmail = emailUsuario ? `\nE-mail: ${emailUsuario}` : "";
 
     const corpo =
       "Olá, equipe do ApoiaMulherIFB!\n\n" +
       "Entro em contato por meio da página de contato das apoiadoras.\n\n" +
+      "Perfil: Apoiadora\n" +
+      `Nome: ${assinatura}\n` +
+      `Código: ${codigoTexto}` +
+      `${linhaEmail}\n\n` +
       "Minha mensagem:\n" +
       mensagem.trim() +
-      `\n\nAtenciosamente,\n${assinatura}${contatoRemetente}`;
+      `\n\nAtenciosamente,\n${assinatura} (Código: ${codigoTexto})`;
 
     const urlGmail =
       "https://mail.google.com/mail/?view=cm&fs=1" +

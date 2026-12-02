@@ -13,7 +13,10 @@ export default function ContatoPage() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [nomeExibicao, setNomeExibicao] = useState("");
   const [nomeCompleto, setNomeCompleto] = useState("");
+  const [emailUsuario, setEmailUsuario] = useState("");
+  const [codigoUsuario, setCodigoUsuario] = useState("");
   const [mensagem, setMensagem] = useState("");
+  const [erroMsg, setErroMsg] = useState("");
 
   useEffect(() => {
     async function carregarUsuarioBanco() {
@@ -24,6 +27,12 @@ export default function ContatoPage() {
         if (usuarioLocal?.nome) {
           setNomeCompleto(usuarioLocal.nome);
           setNomeExibicao(obterDoisPrimeirosNomes(usuarioLocal.nome));
+        }
+        if (usuarioLocal?.email) {
+          setEmailUsuario(usuarioLocal.email);
+        }
+        if (usuarioLocal?.codigo) {
+          setCodigoUsuario(usuarioLocal.codigo);
         }
 
         const query = usuarioLocal?.email
@@ -39,6 +48,8 @@ export default function ContatoPage() {
           const usuario = await response.json();
           setNomeCompleto(usuario.nome);
           setNomeExibicao(obterDoisPrimeirosNomes(usuario.nome));
+          if (usuario.email) setEmailUsuario(usuario.email);
+          if (usuario.codigo) setCodigoUsuario(usuario.codigo);
         }
       } catch (error) {
         console.error("Erro ao carregar dados da apoiada:", error);
@@ -49,31 +60,37 @@ export default function ContatoPage() {
   }, []);
 
   function enviarMensagem() {
+    setErroMsg("");
+
     if (!mensagem.trim()) {
-      alert("Por favor, escreva sua mensagem antes de enviar.");
+      setErroMsg("Por favor, escreva sua mensagem antes de enviar.");
       return;
     }
 
     const destinatario = "beatrizsolangeedesign@gmail.com";
-    const assunto = "Contato pelo ApoiaMulherIFB";
-    const assinatura = nomeCompleto || nomeExibicao || "Usuária ApoiaMulherIFB";
+    const codigoTexto = codigoUsuario || "Não informado";
+    const assunto = `Contato de Apoiada (Código: ${codigoTexto}) - ApoiaMulherIFB`;
+    const assinatura = nomeCompleto || nomeExibicao || "Apoiada ApoiaMulherIFB";
+    const linhaEmail = emailUsuario ? `\nE-mail: ${emailUsuario}` : "";
 
     const corpo =
       "Olá, equipe do ApoiaMulherIFB!\n\n" +
       "Entro em contato por meio da página de contato do projeto.\n\n" +
+      "Perfil: Apoiada\n" +
+      `Nome: ${assinatura}\n` +
+      `Código: ${codigoTexto}` +
+      `${linhaEmail}\n\n` +
       "Minha mensagem:\n" +
       mensagem.trim() +
-      `\n\nAtenciosamente,\n${assinatura}`;
+      `\n\nAtenciosamente,\n${assinatura} (Código: ${codigoTexto})`;
 
-    const mailto =
-      "mailto:" +
-      destinatario +
-      "?subject=" +
-      encodeURIComponent(assunto) +
-      "&body=" +
-      encodeURIComponent(corpo);
+    const urlGmail =
+      "https://mail.google.com/mail/?view=cm&fs=1" +
+      `&to=${encodeURIComponent(destinatario)}` +
+      `&su=${encodeURIComponent(assunto)}` +
+      `&body=${encodeURIComponent(corpo)}`;
 
-    window.location.href = mailto;
+    window.open(urlGmail, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -128,7 +145,10 @@ export default function ContatoPage() {
           {/* CAMPO DE MENSAGEM */}
           <textarea
             value={mensagem}
-            onChange={(e) => setMensagem(e.target.value)}
+            onChange={(e) => {
+              setMensagem(e.target.value);
+              if (erroMsg) setErroMsg("");
+            }}
             placeholder="Digite sua mensagem..."
             aria-label="Digite sua mensagem"
             rows={8}
@@ -142,6 +162,12 @@ export default function ContatoPage() {
               focus:ring-2 focus:ring-[#BE89BD]/30
             "
           />
+
+          {erroMsg && (
+            <p className="mt-3 text-center font-urbanist text-[13px] font-bold text-red-600">
+              {erroMsg}
+            </p>
+          )}
 
           {/* ENVIAR */}
           <button
