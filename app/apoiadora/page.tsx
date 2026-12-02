@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 type VinculoApoiadora = "ALUNA" | "SERVIDORA" | "EXTERNA";
 type StatusTela = "CARREGANDO" | "PENDENTE" | "REJEITADA" | "EM_ANALISE" | "APROVADA";
 
+const MAX_TAMANHO_MB = 4;
+const MAX_TAMANHO_BYTES = MAX_TAMANHO_MB * 1024 * 1024;
+
 function obterDoisPrimeirosNomes(nomeCompleto?: string | null): string {
   if (!nomeCompleto) return "";
   return nomeCompleto.trim().split(/\s+/).slice(0, 2).join(" ");
@@ -133,7 +136,18 @@ export default function ApoiadoraPage() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setDocumento(e.target.files[0]);
+      const arquivoSelecionado = e.target.files[0];
+
+      if (arquivoSelecionado.size > MAX_TAMANHO_BYTES) {
+        setDocumento(null);
+        e.target.value = "";
+        setErroMsg(
+          `O arquivo "${arquivoSelecionado.name}" ultrapassa o limite de ${MAX_TAMANHO_MB} MB. Envie um arquivo menor.`
+        );
+        return;
+      }
+
+      setDocumento(arquivoSelecionado);
       setErroMsg("");
     }
   };
@@ -161,7 +175,20 @@ export default function ApoiadoraPage() {
         credentials: "include",
       });
 
-      const resultado = await resposta.json();
+      if (resposta.status === 413) {
+        setErroMsg(`O arquivo enviado é muito grande. O limite máximo é ${MAX_TAMANHO_MB} MB.`);
+        return;
+      }
+
+      const textoResposta = await resposta.text();
+      let resultado: { erro?: string } = {};
+
+      try {
+        resultado = textoResposta ? JSON.parse(textoResposta) : {};
+      } catch {
+        setErroMsg(`Erro inesperado no servidor (código ${resposta.status}).`);
+        return;
+      }
 
       if (resposta.ok) {
         setStatusProgresso("EM_ANALISE");
@@ -169,7 +196,7 @@ export default function ApoiadoraPage() {
         setErroMsg(resultado.erro || "Erro ao enviar documento.");
       }
     } catch {
-      setErroMsg("Erro ao conectar com o servidor. Tente novamente.");
+      setErroMsg("Erro ao conectar com o servidor. Verifique sua internet e tente novamente.");
     } finally {
       setCarregando(false);
     }
@@ -252,7 +279,10 @@ export default function ApoiadoraPage() {
               <form onSubmit={enviarDocumento} className="flex flex-col gap-5">
                 <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-4 transition-all focus-within:border-[#BE89BD] focus-within:ring-1 focus-within:ring-[#BE89BD]">
                   <label className="mb-2 font-urbanist text-[14px] font-bold text-[#303030]">
-                    {configAtual.labelArquivo}
+                    {configAtual.labelArquivo}{" "}
+                    <span className="font-normal text-gray-400">
+                      (PDF, JPG ou PNG • máx. {MAX_TAMANHO_MB} MB)
+                    </span>
                   </label>
                   <input
                     type="file"
