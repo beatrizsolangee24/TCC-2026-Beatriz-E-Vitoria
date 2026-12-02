@@ -138,8 +138,9 @@ export default function ApoiadoraPage() {
       formData.append(configAtual.tipoDocumentoBanco, documento);
 
       const resposta = await fetch("/api/documentos", {
-        method: "POST",
-        body: formData,
+      method: "POST",
+      body: formData,
+      credentials: "include",
       });
 
       const resultado = await resposta.json();

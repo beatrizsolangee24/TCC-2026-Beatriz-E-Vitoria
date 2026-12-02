@@ -15,8 +15,8 @@ export async function GET() {
         nome: true,
         email: true,
         telefone: true,
-        curso: true,
-        descricao: true,
+        vinculo: true,
+        bio: true,
       },
       orderBy: {
         nome: "asc",

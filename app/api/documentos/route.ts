@@ -1,25 +1,28 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { PrismaClient, TipoDocumento } from "@prisma/client";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
+import { put } from "@vercel/blob";
 
 const prisma = new PrismaClient();
 
-async function salvarArquivoLocal(
+async function salvarArquivoNoBlob(
   arquivo: File,
-  usuarioId: string,
-  pastaUploads: string
+  usuarioId: string
 ): Promise<string> {
   const bytes = await arquivo.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
   const nomeLimpo = arquivo.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const nomeFinal = `${usuarioId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${nomeLimpo}`;
-  const caminhoCompleto = path.join(pastaUploads, nomeFinal);
+  const caminhoBlob = `documentos/${usuarioId}-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 7)}-${nomeLimpo}`;
 
-  await writeFile(caminhoCompleto, buffer);
-  return `/uploads/${nomeFinal}`;
+  const blob = await put(caminhoBlob, buffer, {
+    access: "public",
+    contentType: arquivo.type || "application/octet-stream",
+  });
+
+  return blob.url;
 }
 
 export async function POST(request: Request) {
@@ -51,7 +54,7 @@ export async function POST(request: Request) {
     const docRenda = formData.get("COMPROVANTE_RENDA");
     const docsOutros = formData.getAll("OUTROS");
 
-    // Validação específica por perfil e vínculo
+
     if (usuario.tipo === "APOIADORA") {
       const ehComunidadeIFB =
         usuario.vinculo === "ALUNA" ||
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
     }
 
     if (usuario.tipo === "AJUDADA") {
-      // Apenas os 3 documentos obrigatórios (CadÚnico e Outros são opcionais)
+      
       const obrigatoriosApoiada = [
         { arquivo: docMatricula, nome: "Comprovante de Matrícula / Vínculo IFB" },
         { arquivo: docResidencia, nome: "Comprovante de Residência" },
@@ -92,9 +95,6 @@ export async function POST(request: Request) {
         }
       }
     }
-
-    const pastaUploads = path.join(process.cwd(), "public", "uploads");
-    await mkdir(pastaUploads, { recursive: true });
 
     const documentosParaSalvar: {
       usuarioId: string;
@@ -112,11 +112,7 @@ export async function POST(request: Request) {
 
     for (const entrada of entradasUnicas) {
       if (entrada.valor instanceof File && entrada.valor.size > 0) {
-        const urlArquivo = await salvarArquivoLocal(
-          entrada.valor,
-          usuario.id,
-          pastaUploads
-        );
+        const urlArquivo = await salvarArquivoNoBlob(entrada.valor, usuario.id);
         documentosParaSalvar.push({
           usuarioId: usuario.id,
           tipo: entrada.tipo,
@@ -127,11 +123,7 @@ export async function POST(request: Request) {
 
     for (const itemOutro of docsOutros) {
       if (itemOutro instanceof File && itemOutro.size > 0) {
-        const urlArquivo = await salvarArquivoLocal(
-          itemOutro,
-          usuario.id,
-          pastaUploads
-        );
+        const urlArquivo = await salvarArquivoNoBlob(itemOutro, usuario.id);
         documentosParaSalvar.push({
           usuarioId: usuario.id,
           tipo: "OUTROS",
