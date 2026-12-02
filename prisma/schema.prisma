@@ -49,6 +49,7 @@ model Usuario {
   codigo      String?      @unique @db.VarChar(10)
 
   statusAprovacao StatusAprovacao @default(PENDENTE) @map("status_aprovacao")
+  visivel         Boolean         @default(true)
 
   createdAt   DateTime     @default(now()) @map("criado_em")
   updatedAt   DateTime     @updatedAt @map("atualizado_em")
