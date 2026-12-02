@@ -5,6 +5,16 @@ import { useRouter } from "next/navigation";
 
 type StatusTela = "CARREGANDO" | "PENDENTE" | "REJEITADA" | "EM_ANALISE" | "APROVADA";
 
+interface ApoiadoraAprovada {
+  id: string;
+  nome: string;
+  email: string;
+  curso?: string | null;
+  telefone?: string | null;
+  descricao?: string | null;
+  areaAjuda?: string | null;
+}
+
 function obterDoisPrimeirosNomes(nomeCompleto?: string | null): string {
   if (!nomeCompleto) return "";
   return nomeCompleto.trim().split(/\s+/).slice(0, 2).join(" ");
@@ -18,6 +28,8 @@ export default function AjudadaPage() {
   const router = useRouter();
 
   const [statusProgresso, setStatusProgresso] = useState<StatusTela>("CARREGANDO");
+  const [apoiadorasAprovadas, setApoiadorasAprovadas] = useState<ApoiadoraAprovada[]>([]);
+  const [carregandoApoiadoras, setCarregandoApoiadoras] = useState(false);
 
   const [arquivos, setArquivos] = useState<{
     COMPROVANTE_MATRICULA: File | null;
@@ -34,6 +46,21 @@ export default function AjudadaPage() {
   const [arquivosOutros, setArquivosOutros] = useState<File[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [erroMsg, setErroMsg] = useState("");
+
+  async function carregarApoiadorasAprovadas() {
+    setCarregandoApoiadoras(true);
+    try {
+      const res = await fetch("/api/apoiadoras", { credentials: "include" });
+      if (res.ok) {
+        const lista = await res.json();
+        setApoiadorasAprovadas(lista);
+      }
+    } catch (error) {
+      console.error("Erro ao buscar apoiadoras aprovadas:", error);
+    } finally {
+      setCarregandoApoiadoras(false);
+    }
+  }
 
   useEffect(() => {
     async function carregarUsuarioBanco() {
@@ -63,6 +90,7 @@ export default function AjudadaPage() {
 
           if (usuario.statusAprovacao === "APROVADA") {
             setStatusProgresso("APROVADA");
+            await carregarApoiadorasAprovadas();
           } else if (usuario.statusAprovacao === "REJEITADA") {
             setStatusProgresso("REJEITADA");
           } else if (usuario.documentos && usuario.documentos.length > 0) {
@@ -103,7 +131,6 @@ export default function AjudadaPage() {
     e.preventDefault();
     setErroMsg("");
 
-    // Valida apenas os 3 documentos obrigatórios (CadÚnico é opcional)
     if (
       !arquivos.COMPROVANTE_MATRICULA ||
       !arquivos.COMPROVANTE_RESIDENCIA ||
@@ -137,6 +164,7 @@ export default function AjudadaPage() {
       const resposta = await fetch("/api/documentos", {
         method: "POST",
         body: formData,
+        credentials: "include",
       });
 
       const resultado = await resposta.json();
@@ -315,11 +343,100 @@ export default function AjudadaPage() {
         )}
 
         {statusProgresso === "APROVADA" && (
-          <h1 className="text-center font-vastago text-[42px] font-bold leading-[1.02] text-[#303030] md:text-[58px]">
-            Você <span className="text-[#BE89BD]">nunca mais</span>
-            <br />
-            estará sozinha
-          </h1>
+          <div className="w-full max-w-[1000px] animate-in fade-in duration-500">
+            <div className="mb-10 text-center">
+              <span className="mb-3 inline-block rounded-full bg-[#F9F0F8] px-4 py-1 font-urbanist text-[12px] font-bold text-[#BE89BD]">
+                Cadastro Aprovado
+              </span>
+              <h1 className="font-vastago text-[34px] font-bold leading-[1.08] text-[#303030] md:text-[48px]">
+                Você <span className="text-[#BE89BD]">nunca mais</span>
+                <br />
+                estará sozinha
+              </h1>
+              <p className="mx-auto mt-3 max-w-[600px] font-urbanist text-[15px] text-gray-500">
+                Conheça as apoiadoras verificadas pela coordenação do IFB prontas para acolher e ajudar você.
+              </p>
+            </div>
+
+            {carregandoApoiadoras ? (
+              <p className="text-center font-urbanist text-[14px] text-gray-500">
+                Carregando rede de apoiadoras...
+              </p>
+            ) : apoiadorasAprovadas.length === 0 ? (
+              <div className="mx-auto max-w-[520px] rounded-2xl border border-[#D5C5D4] bg-[#F9F0F8] p-8 text-center">
+                <p className="font-urbanist text-[14px] font-medium text-[#505050]">
+                  Ainda não há apoiadoras com cadastro aprovado disponíveis no momento. Volte em breve!
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {apoiadorasAprovadas.map((apoiadora) => {
+                  const iniciais = apoiadora.nome
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((n) => n[0]?.toUpperCase())
+                    .join("");
+
+                  return (
+                    <div
+                      key={apoiadora.id}
+                      className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-[#F8F9FA] p-6 shadow-sm transition hover:border-[#BE89BD]"
+                    >
+                      <div>
+                        <div className="mb-4 flex items-center gap-3">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#BE89BD] font-vastago text-[15px] font-bold text-white">
+                            {iniciais}
+                          </div>
+                          <div>
+                            <h3 className="font-vastago text-[16px] font-bold text-[#303030]">
+                              {apoiadora.nome}
+                            </h3>
+                            <span className="inline-block rounded-full bg-green-100 px-2.5 py-0.5 font-urbanist text-[11px] font-bold text-green-700">
+                              Apoiadora Verificada
+                            </span>
+                          </div>
+                        </div>
+
+                        {apoiadora.curso && (
+                          <p className="mb-2 font-urbanist text-[13px] font-semibold text-[#937FBE]">
+                            {apoiadora.curso}
+                          </p>
+                        )}
+
+                        {apoiadora.descricao && (
+                          <p className="mb-4 line-clamp-3 font-urbanist text-[13px] leading-relaxed text-gray-600">
+                            {apoiadora.descricao}
+                          </p>
+                        )}
+
+                        <div className="mb-4 space-y-1 font-urbanist text-[12px] text-gray-500">
+                          <p>
+                            <strong className="text-[#303030]">E-mail:</strong> {apoiadora.email}
+                          </p>
+                          {apoiadora.telefone && (
+                            <p>
+                              <strong className="text-[#303030]">Telefone:</strong> {apoiadora.telefone}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          router.push(`/contato?apoiadoraId=${encodeURIComponent(apoiadora.id)}`)
+                        }
+                        className="mt-2 flex h-[38px] w-full items-center justify-center rounded-full bg-[#BE89BD] font-vastago text-[13px] font-bold text-white shadow-[0_4px_10px_rgba(190,137,189,0.25)] transition hover:bg-[#AA75A9]"
+                      >
+                        Entrar em contato
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
       </section>
 
