@@ -12,6 +12,7 @@ export async function GET() {
       },
       select: {
         id: true,
+        nome: true,
         bio: true,
         codigo: true,
       },
@@ -30,6 +31,7 @@ export async function GET() {
           data: { codigo: novoCodigo },
           select: {
             id: true,
+            nome: true,
             bio: true,
             codigo: true,
           },
