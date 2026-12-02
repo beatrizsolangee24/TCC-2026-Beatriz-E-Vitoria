@@ -3,50 +3,74 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+interface PerfilApoiada {
+  id: string;
+  nome: string;
+  codigo: string | null;
+  bio: string | null;
+}
 
-const mulheres = [
-  {
-    id: 1,
-    nome: "Maria Júlia Queiroz",
-    codigo: "23546",
-    descricao:
-      "Olá! Me chamo Maria Júlia Queiroz, tenho 19 anos e sou estudante do IFB, no campus São Sebastião. Estou precisando de ajuda com materiais escolares para meus filhos e alimentos. Agradeço a quem puder me ajudar.",
-  },
-
-  {
-    id: 2,
-    nome: "Ana Clara",
-    codigo: "23547",
-    descricao:
-      "Sou estudante do IFB e estou passando por dificuldades financeiras. Preciso de apoio com materiais escolares e alimentação.",
-  },
-  {
-    id: 3,
-    nome: "Juliana Santos",
-    codigo: "23548",
-    descricao:
-      "Sou aluna do IFB e gostaria de receber ajuda com itens essenciais para mim e minha família.",
-  },
-];
+function obterDoisPrimeirosNomes(nomeCompleto?: string | null): string {
+  if (!nomeCompleto) return "";
+  return nomeCompleto.trim().split(/\s+/).slice(0, 2).join(" ");
+}
 
 export default function PerfisPage() {
   const router = useRouter();
 
   const [menuAberto, setMenuAberto] = useState(false);
-  const [mulherSelecionada, setMulherSelecionada] = useState<
-    (typeof mulheres)[number] | null
-  >(null);
+  const [nomeExibicao, setNomeExibicao] = useState("Apoiadora");
+  const [mulheres, setMulheres] = useState<PerfilApoiada[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erroCarregamento, setErroCarregamento] = useState("");
+  const [mulherSelecionada, setMulherSelecionada] =
+    useState<PerfilApoiada | null>(null);
   const [mensagem, setMensagem] = useState("");
-const [descricaoMaria, setDescricaoMaria] = useState(mulheres[0].descricao);
 
-useEffect(() => {
-  const descricaoSalva = localStorage.getItem("descricaoPerfil");
+  useEffect(() => {
+    async function carregarDados() {
+      try {
+        const dadosSalvos = localStorage.getItem("usuarioLogado");
+        const usuarioLocal = dadosSalvos ? JSON.parse(dadosSalvos) : null;
 
-  if (descricaoSalva) {
-    setDescricaoMaria(descricaoSalva);
-  }
-}, []);
-  function apoiar(mulher: (typeof mulheres)[number]) {
+        if (usuarioLocal?.nome) {
+          setNomeExibicao(obterDoisPrimeirosNomes(usuarioLocal.nome));
+        }
+
+        const query = usuarioLocal?.email
+          ? `?email=${encodeURIComponent(usuarioLocal.email)}`
+          : "";
+
+        const [resUsuario, resPerfis] = await Promise.all([
+          fetch(`/api/usuario${query}`, { credentials: "include" }),
+          fetch("/api/perfis", { credentials: "include" }),
+        ]);
+
+        if (resUsuario.ok) {
+          const usuario = await resUsuario.json();
+          if (usuario?.nome) {
+            setNomeExibicao(obterDoisPrimeirosNomes(usuario.nome));
+          }
+        }
+
+        if (resPerfis.ok) {
+          const listaPerfis: PerfilApoiada[] = await resPerfis.json();
+          setMulheres(listaPerfis);
+        } else {
+          setErroCarregamento("Não foi possível carregar os perfis aprovados.");
+        }
+      } catch (error) {
+        console.error("Erro ao carregar perfis:", error);
+        setErroCarregamento("Erro ao conectar com o servidor.");
+      } finally {
+        setCarregando(false);
+      }
+    }
+
+    carregarDados();
+  }, []);
+
+  function apoiar(mulher: PerfilApoiada) {
     if (mulherSelecionada?.id === mulher.id) {
       setMulherSelecionada(null);
       setMensagem("");
@@ -57,9 +81,10 @@ useEffect(() => {
     setMensagem("");
   }
 
-  function enviarEmail(mulher: (typeof mulheres)[number]) {
+  function enviarEmail(mulher: PerfilApoiada) {
+    const codigoPerfil = mulher.codigo || "Sem código";
     const assunto =
-      "Interesse em apoiar " + mulher.nome + " - Código " + mulher.codigo;
+      "Interesse em apoiar " + mulher.nome + " - Código " + codigoPerfil;
 
     const textoMensagem = mensagem.trim()
       ? mensagem.trim()
@@ -71,7 +96,7 @@ useEffect(() => {
       mulher.nome +
       ".\n" +
       "Código do perfil: " +
-      mulher.codigo +
+      codigoPerfil +
       ".\n\n" +
       "Minha mensagem:\n" +
       textoMensagem +
@@ -91,7 +116,7 @@ useEffect(() => {
       {/* CABEÇALHO */}
       <header className="flex h-[59px] items-center justify-between border-b border-[#3D3D3D] px-8 md:px-12">
         <div className="font-vastago text-[14px] font-bold text-[#303030]">
-          Olá, <span className="text-[#BE89BD]">Ana Paula</span>
+          Olá, <span className="text-[#BE89BD]">{nomeExibicao}</span>
         </div>
 
         <button
@@ -109,100 +134,118 @@ useEffect(() => {
           Quero apoiar a:
         </h1>
 
-        <div className="flex flex-col gap-7">
-          {mulheres.map((mulher) => (
-            <article
-              key={mulher.id}
-              className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5"
-            >
-              {/* ÍCONE DO PERFIL */}
-              <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center self-start rounded-full bg-[#BE89BD] text-white">
-                <svg
-                  width="30"
-                  height="30"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.42 0-8 2.24-8 5v3h16v-3c0-2.76-3.58-5-8-5Z" />
-                </svg>
-              </div>
-
-              {/* INFORMAÇÕES DO PERFIL */}
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-vastago text-[15px] font-bold text-[#303030]">
-                    {mulher.nome}
-                  </h2>
-
-                  <span className="rounded-full bg-[#BE89BD] px-3 py-1 font-urbanist text-[10px] font-semibold text-white">
-                    Código: {mulher.codigo}
-                  </span>
-                </div>
-
-                <p className="mt-2 max-w-[600px] font-urbanist text-[15px] font-normal leading-[1.6] text-[#303030]">
-                  {mulher.id === 1 ? descricaoMaria : mulher.descricao}
-                </p>
-
-                {/* BOTÃO APOIAR */}
-                <div className="mt-4 flex justify-end sm:pr-2">
-                  <button
-                    type="button"
-                    onClick={() => apoiar(mulher)}
-                    className="flex h-[32px] min-w-[82px] items-center justify-center rounded-full bg-[#BE89BD] px-5 font-vastago text-[11px] font-bold text-white shadow-[0_4px_8px_rgba(190,137,189,0.25)] transition hover:-translate-y-[1px] hover:bg-[#AA75A9] active:scale-95"
+        {carregando ? (
+          <p className="font-urbanist text-[15px] text-gray-500">
+            Carregando perfis aprovados...
+          </p>
+        ) : erroCarregamento ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 font-urbanist text-[14px] font-medium text-red-700">
+            {erroCarregamento}
+          </div>
+        ) : mulheres.length === 0 ? (
+          <div className="rounded-2xl border border-[#D5C5D4] bg-[#F9F0F8] p-6 font-urbanist text-[15px] text-[#505050]">
+            Ainda não há perfis de apoiadas aprovados pela coordenação no
+            momento.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-7">
+            {mulheres.map((mulher) => (
+              <article
+                key={mulher.id}
+                className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5"
+              >
+                {/* ÍCONE DO PERFIL */}
+                <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center self-start rounded-full bg-[#BE89BD] text-white">
+                  <svg
+                    width="30"
+                    height="30"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
                   >
-                    {mulherSelecionada?.id === mulher.id
-                      ? "Fechar"
-                      : "Apoiar"}
-                  </button>
+                    <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.42 0-8 2.24-8 5v3h16v-3c0-2.76-3.58-5-8-5Z" />
+                  </svg>
                 </div>
 
-                {/* CAMPO DE MENSAGEM */}
-                {mulherSelecionada?.id === mulher.id && (
-                  <div className="mt-4 rounded-2xl border border-[#BE89BD]/40 bg-white p-5 shadow-[0_4px_12px_rgba(190,137,189,0.12)]">
-                    <h3 className="font-vastago text-[16px] text-[#BE89BD]">
-                      Quero apoiar {mulher.nome}
-                    </h3>
+                {/* INFORMAÇÕES DO PERFIL */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-vastago text-[15px] font-bold text-[#303030]">
+                      {mulher.nome}
+                    </h2>
 
-                    <p className="mt-2 font-urbanist text-[14px] leading-relaxed text-[#303030]">
-                      Escreva uma mensagem para a equipe responsável pelo
-                      ApoiaMulherIFB.
-                    </p>
-
-                    <textarea
-                      value={mensagem}
-                      onChange={(e) => setMensagem(e.target.value)}
-                      placeholder="Olá! Gostaria de oferecer apoio..."
-                      rows={4}
-                      className="mt-4 w-full resize-y rounded-xl border border-[#BE89BD]/50 px-4 py-3 font-urbanist text-[15px] text-[#303030] outline-none transition placeholder:text-gray-400 focus:border-[#937FBE] focus:ring-2 focus:ring-[#BE89BD]/20"
-                    />
-
-                    <div className="mt-4 flex flex-wrap justify-end gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMulherSelecionada(null);
-                          setMensagem("");
-                        }}
-                        className="h-10 rounded-full border border-[#BE89BD] px-5 font-urbanist text-[14px] font-semibold text-[#BE89BD] transition hover:bg-[#BE89BD]/10"
-                      >
-                        Cancelar
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => enviarEmail(mulher)}
-                        className="h-10 rounded-full bg-[#BE89BD] px-5 font-urbanist text-[14px] font-bold text-white shadow-[0_4px_8px_rgba(190,137,189,0.25)] transition hover:bg-[#AA75A9]"
-                      >
-                        Enviar e-mail
-                      </button>
-                    </div>
+                    {mulher.codigo && (
+                      <span className="rounded-full bg-[#BE89BD] px-3 py-1 font-urbanist text-[10px] font-semibold text-white">
+                        Código: {mulher.codigo}
+                      </span>
+                    )}
                   </div>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+
+                  <p className="mt-2 max-w-[600px] font-urbanist text-[15px] font-normal leading-[1.6] text-[#303030]">
+                    {mulher.bio ||
+                      "Estudante do IFB cadastrada e verificada pela coordenação do ApoiaMulherIFB."}
+                  </p>
+
+                  {/* BOTÃO APOIAR */}
+                  <div className="mt-4 flex justify-end sm:pr-2">
+                    <button
+                      type="button"
+                      onClick={() => apoiar(mulher)}
+                      className="flex h-[32px] min-w-[82px] items-center justify-center rounded-full bg-[#BE89BD] px-5 font-vastago text-[11px] font-bold text-white shadow-[0_4px_8px_rgba(190,137,189,0.25)] transition hover:-translate-y-[1px] hover:bg-[#AA75A9] active:scale-95"
+                    >
+                      {mulherSelecionada?.id === mulher.id
+                        ? "Fechar"
+                        : "Apoiar"}
+                    </button>
+                  </div>
+
+                  {/* CAMPO DE MENSAGEM */}
+                  {mulherSelecionada?.id === mulher.id && (
+                    <div className="mt-4 rounded-2xl border border-[#BE89BD]/40 bg-white p-5 shadow-[0_4px_12px_rgba(190,137,189,0.12)]">
+                      <h3 className="font-vastago text-[16px] text-[#BE89BD]">
+                        Quero apoiar {mulher.nome}
+                      </h3>
+
+                      <p className="mt-2 font-urbanist text-[14px] leading-relaxed text-[#303030]">
+                        Escreva uma mensagem para a equipe responsável pelo
+                        ApoiaMulherIFB.
+                      </p>
+
+                      <textarea
+                        value={mensagem}
+                        onChange={(e) => setMensagem(e.target.value)}
+                        placeholder="Olá! Gostaria de oferecer apoio..."
+                        rows={4}
+                        className="mt-4 w-full resize-y rounded-xl border border-[#BE89BD]/50 px-4 py-3 font-urbanist text-[15px] text-[#303030] outline-none transition placeholder:text-gray-400 focus:border-[#937FBE] focus:ring-2 focus:ring-[#BE89BD]/20"
+                      />
+
+                      <div className="mt-4 flex flex-wrap justify-end gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMulherSelecionada(null);
+                            setMensagem("");
+                          }}
+                          className="h-10 rounded-full border border-[#BE89BD] px-5 font-urbanist text-[14px] font-semibold text-[#BE89BD] transition hover:bg-[#BE89BD]/10"
+                        >
+                          Cancelar
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => enviarEmail(mulher)}
+                          className="h-10 rounded-full bg-[#BE89BD] px-5 font-urbanist text-[14px] font-bold text-white shadow-[0_4px_8px_rgba(190,137,189,0.25)] transition hover:bg-[#AA75A9]"
+                        >
+                          Enviar e-mail
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* FUNDO AO ABRIR O MENU */}
