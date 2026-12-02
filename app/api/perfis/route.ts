@@ -9,6 +9,7 @@ export async function GET() {
       where: {
         tipo: "AJUDADA",
         statusAprovacao: "APROVADA",
+        visivel: true,
       },
       select: {
         id: true,

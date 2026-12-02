@@ -22,6 +22,12 @@ export default function PerfilApoiadoraPage() {
   const [bioRascunho, setBioRascunho] = useState("");
   const [salvandoBio, setSalvandoBio] = useState(false);
 
+  const [visivel, setVisivel] = useState(true);
+  const [alterandoVisibilidade, setAlterandoVisibilidade] = useState(false);
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  const [excluindoConta, setExcluindoConta] = useState(false);
+  const [erroAcao, setErroAcao] = useState("");
+
   useEffect(() => {
     async function carregarPerfil() {
       try {
@@ -53,6 +59,10 @@ export default function PerfilApoiadoraPage() {
           setEmailUsuario(usuario.email);
           setNomeExibicao(doisNomes);
 
+          if (typeof usuario.visivel === "boolean") {
+            setVisivel(usuario.visivel);
+          }
+
           const vinculoDetectado: VinculoApoiadora =
             usuario.vinculo || (usuario.matricula ? "ALUNA" : "EXTERNA");
           setVinculo(vinculoDetectado);
@@ -79,6 +89,7 @@ export default function PerfilApoiadoraPage() {
       const response = await fetch("/api/usuario", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           id: usuarioId,
           email: emailUsuario,
@@ -94,6 +105,63 @@ export default function PerfilApoiadoraPage() {
       console.error("Erro ao atualizar bio:", error);
     } finally {
       setSalvandoBio(false);
+    }
+  }
+
+  async function alternarVisibilidade() {
+    setAlterandoVisibilidade(true);
+    setErroAcao("");
+
+    try {
+      const novoStatus = !visivel;
+      const response = await fetch("/api/usuario", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          id: usuarioId,
+          email: emailUsuario,
+          visivel: novoStatus,
+        }),
+      });
+
+      if (response.ok) {
+        setVisivel(novoStatus);
+      } else {
+        setErroAcao("Não foi possível alterar a visibilidade do perfil.");
+      }
+    } catch {
+      setErroAcao("Erro ao conectar com o servidor.");
+    } finally {
+      setAlterandoVisibilidade(false);
+    }
+  }
+
+  async function excluirMinhaConta() {
+    setExcluindoConta(true);
+    setErroAcao("");
+
+    try {
+      const response = await fetch("/api/usuario", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          id: usuarioId,
+          email: emailUsuario,
+        }),
+      });
+
+      if (response.ok) {
+        localStorage.removeItem("usuarioLogado");
+        router.push("/");
+      } else {
+        setErroAcao("Não foi possível excluir a conta. Tente novamente.");
+      }
+    } catch {
+      setErroAcao("Erro ao conectar com o servidor.");
+    } finally {
+      setExcluindoConta(false);
     }
   }
 
@@ -128,13 +196,24 @@ export default function PerfilApoiadoraPage() {
           </svg>
         </div>
 
-        {/* NOME E TAG */}
+        {/* NOME E TAGS */}
         <h1 className="mt-4 text-center font-vastago text-[28px] font-bold text-[#303030]">
           {nomeExibicao || "..."}
         </h1>
-        <span className="mt-2 rounded-full bg-[#BE89BD] px-5 py-1 font-urbanist text-[12px] font-bold text-white">
-          Apoiadora
-        </span>
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <span className="rounded-full bg-[#BE89BD] px-5 py-1 font-urbanist text-[12px] font-bold text-white">
+            Apoiadora
+          </span>
+          <span
+            className={`rounded-full px-4 py-1 font-urbanist text-[12px] font-bold ${
+              visivel
+                ? "bg-green-100 text-green-700"
+                : "bg-gray-200 text-gray-600"
+            }`}
+          >
+            {visivel ? "Perfil visível" : "Perfil invisível"}
+          </span>
+        </div>
 
         {/* CARD SOBRE MIM */}
         <div className="mt-8 w-full max-w-[680px] rounded-2xl border border-gray-200 bg-white p-6 shadow-[0_6px_24px_rgba(0,0,0,0.04)] sm:p-8">
@@ -214,6 +293,76 @@ export default function PerfilApoiadoraPage() {
               <p>
                 <strong className="font-bold">Instituição:</strong> IFB
               </p>
+            )}
+          </div>
+
+          <hr className="my-6 border-gray-200" />
+
+          {/* CONTROLES DE VISIBILIDADE E EXCLUSÃO DE CONTA */}
+          <div>
+            <h3 className="font-vastago text-[15px] font-bold text-[#303030]">
+              Privacidade e Conta
+            </h3>
+            <p className="mt-1 font-urbanist text-[13px] text-gray-500">
+              {visivel
+                ? "Seu perfil está ativo na rede de apoio. Caso queira pausar sua participação temporariamente, deixe seu perfil invisível."
+                : "Seu perfil está invisível no momento."}
+            </p>
+
+            {erroAcao && (
+              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 font-urbanist text-[12px] font-bold text-red-600">
+                {erroAcao}
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={alterandoVisibilidade}
+                onClick={alternarVisibilidade}
+                className="flex h-[38px] items-center justify-center rounded-full border border-[#BE89BD] bg-white px-5 font-vastago text-[12px] font-bold text-[#BE89BD] transition hover:bg-[#BE89BD] hover:text-white disabled:opacity-50"
+              >
+                {alterandoVisibilidade
+                  ? "Atualizando..."
+                  : visivel
+                  ? "Deixar perfil invisível"
+                  : "Tornar perfil visível"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmarExclusao(true)}
+                className="flex h-[38px] items-center justify-center rounded-full border border-red-300 bg-white px-5 font-vastago text-[12px] font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+              >
+                Excluir minha conta
+              </button>
+            </div>
+
+            {confirmarExclusao && (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4">
+                <p className="font-urbanist text-[13px] font-semibold text-red-800">
+                  Tem certeza que deseja excluir sua conta permanentemente? Todos
+                  os seus dados e documentos serão removidos.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={excluindoConta}
+                    onClick={excluirMinhaConta}
+                    className="rounded-full bg-red-600 px-4 py-1.5 font-vastago text-[12px] font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                  >
+                    {excluindoConta ? "Excluindo..." : "Sim, excluir conta"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={excluindoConta}
+                    onClick={() => setConfirmarExclusao(false)}
+                    className="rounded-full border border-gray-300 bg-white px-4 py-1.5 font-vastago text-[12px] font-bold text-gray-600 transition hover:bg-gray-50"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
