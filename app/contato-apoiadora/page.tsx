@@ -11,6 +11,7 @@ function obterDoisPrimeirosNomes(nomeCompleto?: string | null): string {
 export default function ContatoApoiadoraPage() {
   const [nomeExibicao, setNomeExibicao] = useState("");
   const [nomeCompleto, setNomeCompleto] = useState("");
+  const [emailUsuario, setEmailUsuario] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [enviado, setEnviado] = useState(false);
   const router = useRouter();
@@ -24,6 +25,9 @@ export default function ContatoApoiadoraPage() {
         if (usuarioLocal?.nome) {
           setNomeCompleto(usuarioLocal.nome);
           setNomeExibicao(obterDoisPrimeirosNomes(usuarioLocal.nome));
+        }
+        if (usuarioLocal?.email) {
+          setEmailUsuario(usuarioLocal.email);
         }
 
         const query = usuarioLocal?.email
@@ -39,6 +43,7 @@ export default function ContatoApoiadoraPage() {
           const usuario = await response.json();
           setNomeCompleto(usuario.nome);
           setNomeExibicao(obterDoisPrimeirosNomes(usuario.nome));
+          if (usuario.email) setEmailUsuario(usuario.email);
         }
       } catch (error) {
         console.error("Erro ao carregar dados da apoiadora:", error);
@@ -56,25 +61,24 @@ export default function ContatoApoiadoraPage() {
     const destinatario = "beatrizsolangeedesign@gmail.com";
     const assunto = "Contato de Apoiadora - ApoiaMulherIFB";
     const assinatura = nomeCompleto || nomeExibicao || "Apoiadora ApoiaMulherIFB";
+    const contatoRemetente = emailUsuario ? `\nE-mail: ${emailUsuario}` : "";
 
     const corpo =
       "Olá, equipe do ApoiaMulherIFB!\n\n" +
       "Entro em contato por meio da página de contato das apoiadoras.\n\n" +
       "Minha mensagem:\n" +
       mensagem.trim() +
-      `\n\nAtenciosamente,\n${assinatura}`;
+      `\n\nAtenciosamente,\n${assinatura}${contatoRemetente}`;
 
-    const mailto =
-      "mailto:" +
-      destinatario +
-      "?subject=" +
-      encodeURIComponent(assunto) +
-      "&body=" +
-      encodeURIComponent(corpo);
+    const urlGmail =
+      "https://mail.google.com/mail/?view=cm&fs=1" +
+      `&to=${encodeURIComponent(destinatario)}` +
+      `&su=${encodeURIComponent(assunto)}` +
+      `&body=${encodeURIComponent(corpo)}`;
 
     setEnviado(true);
     setMensagem("");
-    window.location.href = mailto;
+    window.open(urlGmail, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -133,7 +137,7 @@ export default function ContatoApoiadoraPage() {
 
           {enviado && (
             <p className="mt-4 font-urbanist text-[14px] text-[#937FBE]">
-              Abrindo seu aplicativo de e-mail para concluir o envio...
+              Abrindo o Gmail para concluir o envio...
             </p>
           )}
         </form>
